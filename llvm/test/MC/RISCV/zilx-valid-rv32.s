@@ -1,6 +1,8 @@
 # RUN: llvm-mc -triple=riscv32 -show-encoding --mattr=+experimental-zilx %s \
 # RUN:        | FileCheck %s --check-prefixes=CHECK-ENCODING,CHECK-INST
 # RUN: llvm-mc --verify -triple=riscv32 -show-encoding %s
+# RUN: llvm-mc -triple=riscv32 -mcpu=myriscv -show-encoding %s \
+# RUN:        | FileCheck %s --check-prefixes=CHECK-ENCODING,CHECK-INST
 # RUN: llvm-mc -triple=riscv32 -filetype=obj --mattr=+experimental-zilx %s \
 # RUN:        | llvm-objdump -d --mattr=+experimental-zilx --no-print-imm-hex  - \
 # RUN:        | FileCheck %s --check-prefix=CHECK-INST
