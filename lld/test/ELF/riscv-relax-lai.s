@@ -6,17 +6,20 @@
 # RUN: llvm-mc -filetype=obj -triple=riscv32 -mattr=+relax %t/base.s -o %t/base.o
 # RUN: llvm-mc -filetype=obj -triple=riscv32 -mattr=+relax,+xpaimy \
 # RUN:   %t/odd.s -o %t/odd.o
-# RUN: ld.lld --relax --image-base=0 -Ttext=0 %t/xpaimy.o -o %t/xpaimy
-# RUN: ld.lld --relax --image-base=0 -Ttext=0 %t/base.o -o %t/base
-# RUN: ld.lld --relax --image-base=0 -Ttext=0 %t/odd.o -o %t/odd
+# RUN: ld.lld --relax --image-base=0 -Ttext=0x10000 %t/xpaimy.o -o %t/xpaimy
+# RUN: ld.lld --relax --image-base=0 -Ttext=0x10000 %t/base.o -o %t/base
+# RUN: ld.lld --relax --image-base=0 -Ttext=0x10000 %t/odd.o -o %t/odd
+# RUN: ld.lld -shared --relax -Ttext=0x10000 %t/xpaimy.o -o %t/shared
 # RUN: llvm-objdump -d --no-show-raw-insn --mattr=+xpaimy %t/xpaimy | \
 # RUN:   FileCheck %s --check-prefix=XPAIMY
 # RUN: llvm-objdump -d --no-show-raw-insn %t/base | FileCheck %s --check-prefix=BASE
 # RUN: llvm-objdump -d --no-show-raw-insn --mattr=+xpaimy %t/odd | \
 # RUN:   FileCheck %s --check-prefix=ODD
+# RUN: llvm-objdump -d --no-show-raw-insn --mattr=+xpaimy %t/shared | \
+# RUN:   FileCheck %s --check-prefix=XPAIMY
 
 # XPAIMY:      <_start>:
-# XPAIMY-NEXT: lai a0, 0x4
+# XPAIMY-NEXT: lai a0, 0x10004
 # XPAIMY:      <target>:
 # XPAIMY-NEXT: nop
 
@@ -27,7 +30,7 @@
 # BASE-NEXT: nop
 
 # ODD:      <_start>:
-# ODD-NEXT: lai a0, 0x5
+# ODD-NEXT: lai a0, 0x10005
 
 #--- xpaimy.s
 .attribute arch, "rv32i2p1_xpaimy1p0"
