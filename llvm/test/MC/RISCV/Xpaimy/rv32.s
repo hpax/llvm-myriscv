@@ -160,4 +160,4 @@ lai a0, lai_external
 # DIS: cnegi a0, a1, -0x1
 # DIS: lai a0, 0xd3
 
-# RELOC: R_RISCV_CUSTOM192 lai_external 0x0
+# RELOC: R_RISCV_CUSTOM219 lai_external 0x0
