@@ -18,6 +18,7 @@ include "RISCVProfiles.td"
 def Andes45Model : SchedMachineModel;
 def GenericOOOModel : SchedMachineModel;
 def MIPSP8700Model : SchedMachineModel;
+def MyRISCVModel : SchedMachineModel;
 def RocketModel : SchedMachineModel;
 def SiFive7Model : SchedMachineModel;
 def SiFiveP400Model : SchedMachineModel;
