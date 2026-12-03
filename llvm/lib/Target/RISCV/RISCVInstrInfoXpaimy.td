@@ -54,7 +54,7 @@ class MyRISCVShAddPc<bits<7> funct7, string mnemonic>
   let DecoderNamespace = "MyRISCV";
 }
 class MyRISCVLoadAddressImmediate<Operand imm>
-    : RVInst<(outs GPR:$rd), (ins imm:$imm21), "lai", "$rd, $imm21",
+    : RVInst<(outs GPR:$rd), (ins imm:$imm21), "pa.lai", "$rd, $imm21",
              [], InstFormatJ> {
   bits<21> imm21;
   bits<5> rd;
@@ -146,110 +146,110 @@ def simm21_lai : Operand<OtherVT>, ImmLeaf<XLenVT, [{
 }
 
 let Predicates = [HasVendorXpaimy] in {
-def SH1SUB : MyRISCVStdALURR<0b0110000, 0b010, "sh1sub">;
-def SH2SUB : MyRISCVStdALURR<0b0110000, 0b100, "sh2sub">;
-def SH3SUB : MyRISCVStdALURR<0b0110000, 0b110, "sh3sub">;
+def SH1SUB : MyRISCVStdALURR<0b0110000, 0b010, "pa.sh1sub">;
+def SH2SUB : MyRISCVStdALURR<0b0110000, 0b100, "pa.sh2sub">;
+def SH3SUB : MyRISCVStdALURR<0b0110000, 0b110, "pa.sh3sub">;
 
-def CLO   : MyRISCVStdUnary<0b011000010000, 0b001, "clo">;
-def CTO   : MyRISCVStdUnary<0b011000010001, 0b001, "cto">;
-def CPOPZ : MyRISCVStdUnary<0b011000010010, 0b001, "cpopz">;
+def CLO   : MyRISCVStdUnary<0b011000010000, 0b001, "pa.clo">;
+def CTO   : MyRISCVStdUnary<0b011000010001, 0b001, "pa.cto">;
+def CPOPZ : MyRISCVStdUnary<0b011000010010, 0b001, "pa.cpopz">;
 
-def SLO  : MyRISCVStdALURR<0b1000000, 0b001, "slo">;
-def SRO  : MyRISCVStdALURR<0b1000000, 0b101, "sro">;
-def SRCS : MyRISCVStdALURR<0b1100000, 0b101, "srcs">;
-def SLOI  : MyRISCVStdShift<0b10000, 0b001, "sloi">;
-def SROI  : MyRISCVStdShift<0b10000, 0b101, "sroi">;
-def SRCSI : MyRISCVStdShift<0b11000, 0b101, "srcsi">;
-def : InstAlias<"slo $rd, $rs1, $shift",
+def SLO  : MyRISCVStdALURR<0b1000000, 0b001, "pa.slo">;
+def SRO  : MyRISCVStdALURR<0b1000000, 0b101, "pa.sro">;
+def SRCS : MyRISCVStdALURR<0b1100000, 0b101, "pa.srcs">;
+def SLOI  : MyRISCVStdShift<0b10000, 0b001, "pa.sloi">;
+def SROI  : MyRISCVStdShift<0b10000, 0b101, "pa.sroi">;
+def SRCSI : MyRISCVStdShift<0b11000, 0b101, "pa.srcsi">;
+def : InstAlias<"pa.slo $rd, $rs1, $shift",
                 (SLOI GPR:$rd, GPR:$rs1, uimmlog2xlen:$shift), 0>;
-def : InstAlias<"sro $rd, $rs1, $shift",
+def : InstAlias<"pa.sro $rd, $rs1, $shift",
                 (SROI GPR:$rd, GPR:$rs1, uimmlog2xlen:$shift), 0>;
-def : InstAlias<"srcs $rd, $rs1, $shift",
+def : InstAlias<"pa.srcs $rd, $rs1, $shift",
                 (SRCSI GPR:$rd, GPR:$rs1, uimmlog2xlen:$shift), 0>;
 
-def SGE  : MyRISCVStdALURR<0b1000000, 0b010, "sge">;
-def SEQ  : MyRISCVStdALURR<0b0100000, 0b010, "seq">;
-def SNE  : MyRISCVStdALURR<0b1100000, 0b010, "sne">;
-def SGEU : MyRISCVStdALURR<0b1000000, 0b011, "sgeu">;
-def SAEQZ : MyRISCVStdALURR<0b0100000, 0b011, "saeqz">;
-def SANEZ : MyRISCVStdALURR<0b1100000, 0b011, "sanez">;
+def SGE  : MyRISCVStdALURR<0b1000000, 0b010, "pa.sge">;
+def SEQ  : MyRISCVStdALURR<0b0100000, 0b010, "pa.seq">;
+def SNE  : MyRISCVStdALURR<0b1100000, 0b010, "pa.sne">;
+def SGEU : MyRISCVStdALURR<0b1000000, 0b011, "pa.sgeu">;
+def SAEQZ : MyRISCVStdALURR<0b0100000, 0b011, "pa.saeqz">;
+def SANEZ : MyRISCVStdALURR<0b1100000, 0b011, "pa.sanez">;
 
-def BAEQZ : MyRISCVBranch<0b010, "baeqz">;
-def BANEZ : MyRISCVBranch<0b011, "banez">;
+def BAEQZ : MyRISCVBranch<0b010, "pa.baeqz">;
+def BANEZ : MyRISCVBranch<0b011, "pa.banez">;
 
 let Predicates = [HasVendorXpaimyBranchHint] in {
-def BEQ_PT   : MyRISCVBranchHint<0b000, OPC_MADD, "beq.pt">;
-def BEQ_PN   : MyRISCVBranchHint<0b000, OPC_MSUB, "beq.pn">;
-def BNE_PT   : MyRISCVBranchHint<0b001, OPC_MADD, "bne.pt">;
-def BNE_PN   : MyRISCVBranchHint<0b001, OPC_MSUB, "bne.pn">;
-def BAEQZ_PT : MyRISCVBranchHint<0b010, OPC_MADD, "baeqz.pt">;
-def BAEQZ_PN : MyRISCVBranchHint<0b010, OPC_MSUB, "baeqz.pn">;
-def BANEZ_PT : MyRISCVBranchHint<0b011, OPC_MADD, "banez.pt">;
-def BANEZ_PN : MyRISCVBranchHint<0b011, OPC_MSUB, "banez.pn">;
-def BLT_PT   : MyRISCVBranchHint<0b100, OPC_MADD, "blt.pt">;
-def BLT_PN   : MyRISCVBranchHint<0b100, OPC_MSUB, "blt.pn">;
-def BGE_PT   : MyRISCVBranchHint<0b101, OPC_MADD, "bge.pt">;
-def BGE_PN   : MyRISCVBranchHint<0b101, OPC_MSUB, "bge.pn">;
-def BLTU_PT  : MyRISCVBranchHint<0b110, OPC_MADD, "bltu.pt">;
-def BLTU_PN  : MyRISCVBranchHint<0b110, OPC_MSUB, "bltu.pn">;
-def BGEU_PT  : MyRISCVBranchHint<0b111, OPC_MADD, "bgeu.pt">;
-def BGEU_PN  : MyRISCVBranchHint<0b111, OPC_MSUB, "bgeu.pn">;
+def BEQ_PT   : MyRISCVBranchHint<0b000, OPC_MADD, "pa.beq.pt">;
+def BEQ_PN   : MyRISCVBranchHint<0b000, OPC_MSUB, "pa.beq.pn">;
+def BNE_PT   : MyRISCVBranchHint<0b001, OPC_MADD, "pa.bne.pt">;
+def BNE_PN   : MyRISCVBranchHint<0b001, OPC_MSUB, "pa.bne.pn">;
+def BAEQZ_PT : MyRISCVBranchHint<0b010, OPC_MADD, "pa.baeqz.pt">;
+def BAEQZ_PN : MyRISCVBranchHint<0b010, OPC_MSUB, "pa.baeqz.pn">;
+def BANEZ_PT : MyRISCVBranchHint<0b011, OPC_MADD, "pa.banez.pt">;
+def BANEZ_PN : MyRISCVBranchHint<0b011, OPC_MSUB, "pa.banez.pn">;
+def BLT_PT   : MyRISCVBranchHint<0b100, OPC_MADD, "pa.blt.pt">;
+def BLT_PN   : MyRISCVBranchHint<0b100, OPC_MSUB, "pa.blt.pn">;
+def BGE_PT   : MyRISCVBranchHint<0b101, OPC_MADD, "pa.bge.pt">;
+def BGE_PN   : MyRISCVBranchHint<0b101, OPC_MSUB, "pa.bge.pn">;
+def BLTU_PT  : MyRISCVBranchHint<0b110, OPC_MADD, "pa.bltu.pt">;
+def BLTU_PN  : MyRISCVBranchHint<0b110, OPC_MSUB, "pa.bltu.pn">;
+def BGEU_PT  : MyRISCVBranchHint<0b111, OPC_MADD, "pa.bgeu.pt">;
+def BGEU_PN  : MyRISCVBranchHint<0b111, OPC_MSUB, "pa.bgeu.pn">;
 }
 
-def EXTRU   : MyRISCVExtractR<0b00, "extru">;
-def EXTRS   : MyRISCVExtractR<0b01, "extrs">;
-def EXTRO   : MyRISCVExtractR<0b10, "extro">;
-def EXTRCS  : MyRISCVExtractR<0b11, "extrcs">;
-def EXTRUI  : MyRISCVExtractI<0b00, "extrui">;
-def EXTRSI  : MyRISCVExtractI<0b01, "extrsi">;
-def EXTROI  : MyRISCVExtractI<0b10, "extroi">;
-def EXTRCSI : MyRISCVExtractI<0b11, "extrcsi">;
-def : InstAlias<"extru $rd, $rs1, $shift, $width",
+def EXTRU   : MyRISCVExtractR<0b00, "pa.extru">;
+def EXTRS   : MyRISCVExtractR<0b01, "pa.extrs">;
+def EXTRO   : MyRISCVExtractR<0b10, "pa.extro">;
+def EXTRCS  : MyRISCVExtractR<0b11, "pa.extrcs">;
+def EXTRUI  : MyRISCVExtractI<0b00, "pa.extrui">;
+def EXTRSI  : MyRISCVExtractI<0b01, "pa.extrsi">;
+def EXTROI  : MyRISCVExtractI<0b10, "pa.extroi">;
+def EXTRCSI : MyRISCVExtractI<0b11, "pa.extrcsi">;
+def : InstAlias<"pa.extru $rd, $rs1, $shift, $width",
                 (EXTRUI GPR:$rd, GPR:$rs1, uimmlog2xlen:$shift,
                  uimm5:$width), 0>;
-def : InstAlias<"extrs $rd, $rs1, $shift, $width",
+def : InstAlias<"pa.extrs $rd, $rs1, $shift, $width",
                 (EXTRSI GPR:$rd, GPR:$rs1, uimmlog2xlen:$shift,
                  uimm5:$width), 0>;
-def : InstAlias<"extro $rd, $rs1, $shift, $width",
+def : InstAlias<"pa.extro $rd, $rs1, $shift, $width",
                 (EXTROI GPR:$rd, GPR:$rs1, uimmlog2xlen:$shift,
                  uimm5:$width), 0>;
-def : InstAlias<"extrcs $rd, $rs1, $shift, $width",
+def : InstAlias<"pa.extrcs $rd, $rs1, $shift, $width",
                 (EXTRCSI GPR:$rd, GPR:$rs1, uimmlog2xlen:$shift,
                  uimm5:$width), 0>;
 
-def ZEXT  : MyRISCVExtend<0b00, "zext">;
-def SEXT  : MyRISCVExtend<0b01, "sext">;
-def OEXT  : MyRISCVExtend<0b10, "oext">;
-def CSEXT : MyRISCVExtend<0b11, "csext">;
-def : InstAlias<"zexti $rd, $rs1, $width",
+def ZEXT  : MyRISCVExtend<0b00, "pa.zext">;
+def SEXT  : MyRISCVExtend<0b01, "pa.sext">;
+def OEXT  : MyRISCVExtend<0b10, "pa.oext">;
+def CSEXT : MyRISCVExtend<0b11, "pa.csext">;
+def : InstAlias<"pa.zexti $rd, $rs1, $width",
                 (EXTRUI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
-def : InstAlias<"sexti $rd, $rs1, $width",
+def : InstAlias<"pa.sexti $rd, $rs1, $width",
                 (EXTRSI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
-def : InstAlias<"oexti $rd, $rs1, $width",
+def : InstAlias<"pa.oexti $rd, $rs1, $width",
                 (EXTROI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
-def : InstAlias<"csexti $rd, $rs1, $width",
+def : InstAlias<"pa.csexti $rd, $rs1, $width",
                 (EXTRCSI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
-def : InstAlias<"zext $rd, $rs1, $width",
+def : InstAlias<"pa.zext $rd, $rs1, $width",
                 (EXTRUI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
-def : InstAlias<"sext $rd, $rs1, $width",
+def : InstAlias<"pa.sext $rd, $rs1, $width",
                 (EXTRSI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
-def : InstAlias<"oext $rd, $rs1, $width",
+def : InstAlias<"pa.oext $rd, $rs1, $width",
                 (EXTROI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
-def : InstAlias<"csext $rd, $rs1, $width",
+def : InstAlias<"pa.csext $rd, $rs1, $width",
                 (EXTRCSI GPR:$rd, GPR:$rs1, 0, uimm5:$width), 0>;
 
-def CNEG  : MyRISCVCustomR<0b0000000, 0b110, "cneg">;
-def CNEGN : MyRISCVCustomR<0b0100000, 0b110, "cnegn">;
-def CNEGI : MyRISCVCustomI<0b110, "cnegi">;
-def : InstAlias<"cneg $rd, $rs1, $imm12",
+def CNEG  : MyRISCVCustomR<0b0000000, 0b110, "pa.cneg">;
+def CNEGN : MyRISCVCustomR<0b0100000, 0b110, "pa.cnegn">;
+def CNEGI : MyRISCVCustomI<0b110, "pa.cnegi">;
+def : InstAlias<"pa.cneg $rd, $rs1, $imm12",
                 (CNEGI GPR:$rd, GPR:$rs1, simm12_lo:$imm12), 0>;
 
-def PACKB : MyRISCVStdALURR<0b0000100, 0b110, "packb">,
+def PACKB : MyRISCVStdALURR<0b0000100, 0b110, "pa.packb">,
             Sched<[WritePACK, ReadPACK, ReadPACK]>;
 
 def DDS_B : RVInstR<0b0001000, 0b110, OPC_CUSTOM_1, (outs GPR:$rd),
                     (ins GPR:$rs1, GPR:$rs2, uimm2:$shift),
-                    "dds.b", "$rd, $rs1, $rs2, $shift"> {
+                    "pa.dds.b", "$rd, $rs1, $rs2, $shift"> {
   bits<2> shift;
   let Inst{26-25} = shift;
   let DecoderNamespace = "MyRISCV";
@@ -257,31 +257,31 @@ def DDS_B : RVInstR<0b0001000, 0b110, OPC_CUSTOM_1, (outs GPR:$rd),
   let mayLoad = 0;
   let mayStore = 0;
 }
-def DDS_D : MyRISCVCustomR<0b0001100, 0b110, "dds.d">;
+def DDS_D : MyRISCVCustomR<0b0001100, 0b110, "pa.dds.d">;
 
 let hasSideEffects = 1 in {
-def TRAPEQ  : MyRISCVTrapR<0b000, "trapeq">;
-def TRAPNE  : MyRISCVTrapR<0b001, "trapne">;
-def TRAPAEQZ : MyRISCVTrapR<0b010, "trapaeqz">;
-def TRAPANEZ : MyRISCVTrapR<0b011, "trapanez">;
-def TRAPLT  : MyRISCVTrapR<0b100, "traplt">;
-def TRAPGE  : MyRISCVTrapR<0b101, "trapge">;
-def TRAPLTU : MyRISCVTrapR<0b110, "trapltu">;
-def TRAPGEU : MyRISCVTrapR<0b111, "trapgeu">;
-def TRAPEQI  : MyRISCVTrapI<0b000, "trapeqi">;
-def TRAPNEI  : MyRISCVTrapI<0b001, "trapnei">;
-def TRAPAEQZI : MyRISCVTrapI<0b010, "trapaeqzi">;
-def TRAPANEZI : MyRISCVTrapI<0b011, "trapanezi">;
-def TRAPLTI  : MyRISCVTrapI<0b100, "traplti">;
-def TRAPGEI  : MyRISCVTrapI<0b101, "trapgei">;
-def TRAPLTUI : MyRISCVTrapI<0b110, "trapltui">;
-def TRAPGEUI : MyRISCVTrapI<0b111, "trapgeui">;
+def TRAPEQ  : MyRISCVTrapR<0b000, "pa.trapeq">;
+def TRAPNE  : MyRISCVTrapR<0b001, "pa.trapne">;
+def TRAPAEQZ : MyRISCVTrapR<0b010, "pa.trapaeqz">;
+def TRAPANEZ : MyRISCVTrapR<0b011, "pa.trapanez">;
+def TRAPLT  : MyRISCVTrapR<0b100, "pa.traplt">;
+def TRAPGE  : MyRISCVTrapR<0b101, "pa.trapge">;
+def TRAPLTU : MyRISCVTrapR<0b110, "pa.trapltu">;
+def TRAPGEU : MyRISCVTrapR<0b111, "pa.trapgeu">;
+def TRAPEQI  : MyRISCVTrapI<0b000, "pa.trapeqi">;
+def TRAPNEI  : MyRISCVTrapI<0b001, "pa.trapnei">;
+def TRAPAEQZI : MyRISCVTrapI<0b010, "pa.trapaeqzi">;
+def TRAPANEZI : MyRISCVTrapI<0b011, "pa.trapanezi">;
+def TRAPLTI  : MyRISCVTrapI<0b100, "pa.traplti">;
+def TRAPGEI  : MyRISCVTrapI<0b101, "pa.trapgei">;
+def TRAPLTUI : MyRISCVTrapI<0b110, "pa.trapltui">;
+def TRAPGEUI : MyRISCVTrapI<0b111, "pa.trapgeui">;
 }
 def : Pat<(int_riscv_myriscv_trap (i32 uimm5:$trapcode)),
           (TRAPEQ uimm5:$trapcode, (XLenVT X0), (XLenVT X0))>;
 
-def SHADDPC : MyRISCVShAddPc<0b0010000, "shaddpc">;
-def SHSUBPC : MyRISCVShAddPc<0b0110000, "shsubpc">;
+def SHADDPC : MyRISCVShAddPc<0b0010000, "pa.shaddpc">;
+def SHSUBPC : MyRISCVShAddPc<0b0110000, "pa.shsubpc">;
 def LAI : MyRISCVLoadAddressImmediate<simm21_lai>, Sched<[WriteIALU]>;
 
 defm LR_B  : LR_r_aq_rl<0b000, "lr.b">,
@@ -297,7 +297,7 @@ defm SC_B  : SC_r_aq_rl<0b000, "sc.b">,
 defm SC_H  : SC_r_aq_rl<0b001, "sc.h">,
              Sched<[WriteAtomicSTW, ReadAtomicSTW, ReadAtomicSTW]>;
 
-def C_ECALL : RVInst16CR<0b1000, OPC_C2, (outs), (ins), "c.ecall", "">,
+def C_ECALL : RVInst16CR<0b1000, OPC_C2, (outs), (ins), "pa.c.ecall", "">,
               Sched<[]> {
   let rs1 = 0;
   let rs2 = 0;
@@ -426,27 +426,27 @@ class MyRISCVMachineR<bits<2> kind, bits<3> funct3, string mnemonic>
 }
 class MyRISCVWaitFor
     : RVInstR<0b0001000, 0b000, OPC_SYSTEM, (outs GPR:$rd),
-              (ins GPR:$rs1), "wfi", "$rd, $rs1"> {
+              (ins GPR:$rs1), "pa.wfi", "$rd, $rs1"> {
   let rs2 = 0b00101;
   let DecoderNamespace = "MyRISCVMicro";
 }
 
-def ADD_XU : MyRISCVSystemR<0b0000000, 0b000, "add.xu">;
-def ADD_XUI : MyRISCVSystemI<0b000, "add.xu">;
-def SUB_XU : MyRISCVSystemR<0b0100000, 0b000, "sub.xu">;
-def ADD_UX : MyRISCVSystemR<0b0000000, 0b010, "add.ux">;
-def ADD_UXI : MyRISCVSystemI<0b010, "add.ux">;
-def SUB_UX : MyRISCVSystemR<0b0100000, 0b010, "sub.ux">;
-def ADD_XC : MyRISCVContextR<0b10, 0b000, "add.xc">;
-def SUB_XC : MyRISCVContextR<0b11, 0b000, "sub.xc">;
-def ADD_CX : MyRISCVContextR<0b10, 0b010, "add.cx">;
-def SUB_CX : MyRISCVContextR<0b11, 0b010, "sub.cx">;
-def ADD_SU : MyRISCVSystemR<0b0000000, 0b011, "add.su">;
-def ADD_SUI : MyRISCVSystemI<0b011, "add.su">;
-def SUB_SU : MyRISCVSystemR<0b0100000, 0b011, "sub.su">;
-def ADD_SC : MyRISCVContextR<0b10, 0b011, "add.sc">;
-def SUB_SC : MyRISCVContextR<0b11, 0b011, "sub.sc">;
-def ADD_SM : MyRISCVMachineR<0b10, 0b011, "add.sm">;
-def SUB_SM : MyRISCVMachineR<0b11, 0b011, "sub.sm">;
+def ADD_XU : MyRISCVSystemR<0b0000000, 0b000, "pa.add.xu">;
+def ADD_XUI : MyRISCVSystemI<0b000, "pa.add.xu">;
+def SUB_XU : MyRISCVSystemR<0b0100000, 0b000, "pa.sub.xu">;
+def ADD_UX : MyRISCVSystemR<0b0000000, 0b010, "pa.add.ux">;
+def ADD_UXI : MyRISCVSystemI<0b010, "pa.add.ux">;
+def SUB_UX : MyRISCVSystemR<0b0100000, 0b010, "pa.sub.ux">;
+def ADD_XC : MyRISCVContextR<0b10, 0b000, "pa.add.xc">;
+def SUB_XC : MyRISCVContextR<0b11, 0b000, "pa.sub.xc">;
+def ADD_CX : MyRISCVContextR<0b10, 0b010, "pa.add.cx">;
+def SUB_CX : MyRISCVContextR<0b11, 0b010, "pa.sub.cx">;
+def ADD_SU : MyRISCVSystemR<0b0000000, 0b011, "pa.add.su">;
+def ADD_SUI : MyRISCVSystemI<0b011, "pa.add.su">;
+def SUB_SU : MyRISCVSystemR<0b0100000, 0b011, "pa.sub.su">;
+def ADD_SC : MyRISCVContextR<0b10, 0b011, "pa.add.sc">;
+def SUB_SC : MyRISCVContextR<0b11, 0b011, "pa.sub.sc">;
+def ADD_SM : MyRISCVMachineR<0b10, 0b011, "pa.add.sm">;
+def SUB_SM : MyRISCVMachineR<0b11, 0b011, "pa.sub.sm">;
 def WFI_MYRISCV : MyRISCVWaitFor, Sched<[]>;
 }

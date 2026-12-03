@@ -19,7 +19,7 @@
 # RUN:   FileCheck %s --check-prefix=XPAIMY
 
 # XPAIMY:      <_start>:
-# XPAIMY-NEXT: lai a0, 0x10004
+# XPAIMY-NEXT: pa.lai a0, 0x10004
 # XPAIMY:      <target>:
 # XPAIMY-NEXT: nop
 
@@ -30,7 +30,7 @@
 # BASE-NEXT: nop
 
 # ODD:      <_start>:
-# ODD-NEXT: lai a0, 0x10005
+# ODD-NEXT: pa.lai a0, 0x10005
 
 #--- xpaimy.s
 .attribute arch, "rv32i2p1_xpaimy1p0"

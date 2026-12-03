@@ -26,15 +26,15 @@ cold:
 }
 
 ; CHECK-LABEL: profiled:
-; CHECK: baeqz.pn
+; CHECK: pa.baeqz.pn
 ; CHECK-LABEL: unprofiled:
-; CHECK: baeqz{{[ \t]}}
-; CHECK-NOT: baeqz.pt
-; CHECK-NOT: baeqz.pn
+; CHECK: pa.baeqz{{[ \t]}}
+; CHECK-NOT: pa.baeqz.pt
+; CHECK-NOT: pa.baeqz.pn
 ; F-LABEL: profiled:
-; F: baeqz{{[ \t]}}
-; F-NOT: baeqz.pt
-; F-NOT: baeqz.pn
+; F: pa.baeqz{{[ \t]}}
+; F-NOT: pa.baeqz.pt
+; F-NOT: pa.baeqz.pn
 
 !0 = !{!"function_entry_count", i64 100}
 !1 = !{!"branch_weights", i32 99, i32 1}

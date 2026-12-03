@@ -29,7 +29,7 @@ define i32 @packh(i32 %a, i32 %b) {
 define i32 @packb(i32 %a, i32 %b) {
 ; CHECK-LABEL: packb:
 ; CHECK:       # %bb.0:
-; CHECK-NEXT:    packb a0, a0, a1
+; CHECK-NEXT:    pa.packb a0, a0, a1
 ; CHECK-NEXT:    ret
   %low = and i32 %a, 255
   %high = shl i32 %b, 8

@@ -6,7 +6,7 @@
 ; C: (x >> 5) & 7
 define i32 @extract_unsigned(i32 %x) {
 ; CHECK-LABEL: extract_unsigned:
-; CHECK:       extrui a0, a0, 5, 3
+; CHECK:       pa.extrui a0, a0, 5, 3
 ; CHECK-NEXT:  ret
   %shifted = lshr i32 %x, 5
   %field = and i32 %shifted, 7
@@ -16,7 +16,7 @@ define i32 @extract_unsigned(i32 %x) {
 ; C: (x << (32 - 13)) >> (32 - 13)
 define i32 @extract_signed(i32 %x) {
 ; CHECK-LABEL: extract_signed:
-; CHECK:       extrsi a0, a0, 0, 13
+; CHECK:       pa.extrsi a0, a0, 0, 13
 ; CHECK-NEXT:  ret
   %shifted = shl i32 %x, 19
   %field = ashr exact i32 %shifted, 19
@@ -26,7 +26,7 @@ define i32 @extract_signed(i32 %x) {
 ; C: (x << (32 - width)) >> (32 - width)
 define i32 @extend_signed(i32 %x, i32 %width) {
 ; CHECK-LABEL: extend_signed:
-; CHECK:       sext a0, a0, a1
+; CHECK:       pa.sext a0, a0, a1
 ; CHECK-NEXT:  ret
   %shift = sub i32 32, %width
   %shifted = shl i32 %x, %shift
@@ -37,7 +37,7 @@ define i32 @extend_signed(i32 %x, i32 %width) {
 ; C: signed 3-bit field at bit 5
 define i32 @extract_offset_signed(i32 %x) {
 ; CHECK-LABEL: extract_offset_signed:
-; CHECK:       extrsi a0, a0, 5, 3
+; CHECK:       pa.extrsi a0, a0, 5, 3
 ; CHECK-NEXT:  ret
   %shifted = shl i32 %x, 24
   %field = ashr exact i32 %shifted, 29
@@ -47,10 +47,10 @@ define i32 @extract_offset_signed(i32 %x) {
 define i32 @extract_variable_aligned(i32 %x, i32 %amount) {
 ; CHECK-LABEL: extract_variable_aligned:
 ; CHECK:       andi a1, a1, 28
-; CHECK-NEXT:  extru a0, a0, a1, 4
+; CHECK-NEXT:  pa.extru a0, a0, a1, 4
 ; CHECK-NEXT:  ret
 ; BASE-LABEL: extract_variable_aligned:
-; BASE-NOT:   extru
+; BASE-NOT:   pa.extru
 ; BASE:       srl
 ; BASE:       andi
 ; BASE:       ret
@@ -63,7 +63,7 @@ define i32 @extract_variable_aligned(i32 %x, i32 %amount) {
 define i32 @extract_variable_signed(i32 %x, i32 %amount) {
 ; CHECK-LABEL: extract_variable_signed:
 ; CHECK:       andi a1, a1, 28
-; CHECK-NEXT:  extrs a0, a0, a1, 4
+; CHECK-NEXT:  pa.extrs a0, a0, a1, 4
 ; CHECK-NEXT:  ret
   %shift = and i32 %amount, 28
   %shifted = lshr i32 %x, %shift
@@ -75,7 +75,7 @@ define i32 @extract_variable_signed(i32 %x, i32 %amount) {
 define i32 @extract_signed_arithmetic_shift(i32 %x, i32 %amount) {
 ; CHECK-LABEL: extract_signed_arithmetic_shift:
 ; CHECK:       andi a1, a1, 28
-; CHECK-NEXT:  extrs a0, a0, a1, 4
+; CHECK-NEXT:  pa.extrs a0, a0, a1, 4
 ; CHECK-NEXT:  ret
   %shift = and i32 %amount, 28
   %shifted = ashr i32 %x, %shift
@@ -98,7 +98,7 @@ define i32 @extract_variable_unbounded(i32 %x, i32 %shift) {
 define i32 @extract_variable_signed_unbounded(i32 %x, i32 %shift) {
 ; CHECK-LABEL: extract_variable_signed_unbounded:
 ; CHECK:       srl a0, a0, a1
-; CHECK-NEXT:  extrsi a0, a0, 0, 4
+; CHECK-NEXT:  pa.extrsi a0, a0, 0, 4
 ; CHECK-NEXT:  ret
   %shifted = lshr i32 %x, %shift
   %left = shl i32 %shifted, 28
@@ -108,7 +108,7 @@ define i32 @extract_variable_signed_unbounded(i32 %x, i32 %shift) {
 
 define i32 @extract_variable_rotate(i32 %x, i32 %shift) {
 ; CHECK-LABEL: extract_variable_rotate:
-; CHECK:       extru a0, a0, a1, 4
+; CHECK:       pa.extru a0, a0, a1, 4
 ; CHECK-NEXT:  ret
   %rotated = call i32 @llvm.fshr.i32(i32 %x, i32 %x, i32 %shift)
   %field = and i32 %rotated, 15
@@ -118,7 +118,7 @@ define i32 @extract_variable_rotate(i32 %x, i32 %shift) {
 ; EXTRS saturates the sign-bit position rather than wrapping it.
 define i32 @extract_signed_rotate_unbounded(i32 %x, i32 %shift) {
 ; CHECK-LABEL: extract_signed_rotate_unbounded:
-; CHECK-NOT:   extrs{{[ \t]}}
+; CHECK-NOT:   pa.extrs{{[ \t]}}
 ; CHECK:       ret
   %rotated = call i32 @llvm.fshr.i32(i32 %x, i32 %x, i32 %shift)
   %left = shl i32 %rotated, 28
@@ -129,7 +129,7 @@ define i32 @extract_signed_rotate_unbounded(i32 %x, i32 %shift) {
 define i32 @extract_signed_rotate_bounded(i32 %x, i32 %amount) {
 ; CHECK-LABEL: extract_signed_rotate_bounded:
 ; CHECK:       andi a1, a1, 28
-; CHECK-NEXT:  extrs a0, a0, a1, 4
+; CHECK-NEXT:  pa.extrs a0, a0, a1, 4
 ; CHECK-NEXT:  ret
   %shift = and i32 %amount, 28
   %rotated = call i32 @llvm.fshr.i32(i32 %x, i32 %x, i32 %shift)
@@ -140,7 +140,7 @@ define i32 @extract_signed_rotate_bounded(i32 %x, i32 %amount) {
 
 define i32 @extract_crossing_constant(i32 %x) {
 ; CHECK-LABEL: extract_crossing_constant:
-; CHECK-NOT:   extrui
+; CHECK-NOT:   pa.extrui
 ; CHECK:       srli a0, a0, 30
 ; CHECK-NEXT:  ret
   %shifted = lshr i32 %x, 30
@@ -154,7 +154,7 @@ declare i32 @llvm.fshr.i32(i32, i32, i32)
 ; SelectionDAG copy from another block does not retain those known bits.
 define void @extract_loop(ptr %out, i32 %x) {
 ; CHECK-LABEL: extract_loop:
-; CHECK:       extru {{[a-z0-9]+}}, a1, {{[a-z0-9]+}}, 4
+; CHECK:       pa.extru {{[a-z0-9]+}}, a1, {{[a-z0-9]+}}, 4
 ; CHECK-NOT:   srl
 ; CHECK:       ret
 entry:

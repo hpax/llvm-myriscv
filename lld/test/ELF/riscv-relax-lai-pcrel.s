@@ -12,8 +12,8 @@
 # COMMON-LABEL: <_start>:
 # COMMON-NEXT: addi a0, zero, 0x400
 # GP: addi a1, gp, -0x800
-# NOGP: lai a1,
-# COMMON: lai a2,
+# NOGP: pa.lai a1,
+# COMMON: pa.lai a2,
 # COMMON-LABEL: <multiple>:
 # COMMON-NEXT: auipc a3,
 # COMMON-NEXT: addi a3, a3,

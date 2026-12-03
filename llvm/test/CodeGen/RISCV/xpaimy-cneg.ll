@@ -5,7 +5,7 @@
 ; C: dividend < 0 ? -dividend : dividend
 define i32 @signed_dividend_abs(i32 %dividend) {
 ; CHECK-LABEL: signed_dividend_abs:
-; CHECK:       cneg a0, a0, a0
+; CHECK:       pa.cneg a0, a0, a0
 ; CHECK-NEXT:  ret
   %negative = icmp slt i32 %dividend, 0
   %negated = sub i32 0, %dividend
@@ -16,7 +16,7 @@ define i32 @signed_dividend_abs(i32 %dividend) {
 ; C: quotient_negative ? -magnitude : magnitude
 define i32 @conditional_negate(i32 %sign, i32 %magnitude) {
 ; CHECK-LABEL: conditional_negate:
-; CHECK:       cneg a0, a0, a1
+; CHECK:       pa.cneg a0, a0, a1
 ; CHECK-NEXT:  ret
   %negative = icmp slt i32 %sign, 0
   %negated = sub i32 0, %magnitude
@@ -27,7 +27,7 @@ define i32 @conditional_negate(i32 %sign, i32 %magnitude) {
 ; C: dividend < 0 ? dividend : -dividend
 define i32 @negated_signed_dividend_abs(i32 %dividend) {
 ; CHECK-LABEL: negated_signed_dividend_abs:
-; CHECK:       cnegn a0, a0, a0
+; CHECK:       pa.cnegn a0, a0, a0
 ; CHECK-NEXT:  ret
   %negative = icmp slt i32 %dividend, 0
   %negated = sub i32 0, %dividend
@@ -38,7 +38,7 @@ define i32 @negated_signed_dividend_abs(i32 %dividend) {
 ; C: dividend < 0 ? -1 : 1
 define i32 @signed_dividend_sign(i32 %dividend) {
 ; CHECK-LABEL: signed_dividend_sign:
-; CHECK:       cnegi a0, a0, 1
+; CHECK:       pa.cnegi a0, a0, 1
 ; CHECK-NEXT:  ret
   %negative = icmp slt i32 %dividend, 0
   %sign = select i1 %negative, i32 -1, i32 1
@@ -50,7 +50,7 @@ define i32 @signed_dividend_sign(i32 %dividend) {
 define i32 @udiv_quotient_correction(i32 %quotient, i32 %remainder,
                                       i32 %divisor) {
 ; CHECK-LABEL: udiv_quotient_correction:
-; CHECK:       sgeu [[BIT:a[0-7]]], a1, a2
+; CHECK:       pa.sgeu [[BIT:a[0-7]]], a1, a2
 ; NO-ZBA:      slli a0, a0, 1
 ; NO-ZBA-NEXT: or a0, a0, [[BIT]]
 ; MYRISCV:     sh1add a0, a0, [[BIT]]

@@ -6,14 +6,14 @@ declare void @llvm.riscv.myriscv.trap(i32 immarg)
 
 define void @always() {
 ; CHECK-LABEL: always:
-; CHECK: trapeq 3, zero, zero
+; CHECK: pa.trapeq 3, zero, zero
   call void @llvm.riscv.myriscv.trap(i32 3)
   ret void
 }
 
 define void @conditional(i32 %x) {
 ; CHECK-LABEL: conditional:
-; CHECK: trapne 7, a0, zero
+; CHECK: pa.trapne 7, a0, zero
   %test = icmp ne i32 %x, 0
   br i1 %test, label %trap, label %done
 
@@ -27,7 +27,7 @@ done:
 
 define void @conditional_unsigned(i32 %x, i32 %y) {
 ; CHECK-LABEL: conditional_unsigned:
-; CHECK: trapltu 0, a0, a1
+; CHECK: pa.trapltu 0, a0, a1
   %test = icmp ult i32 %x, %y
   br i1 %test, label %trap, label %done
 

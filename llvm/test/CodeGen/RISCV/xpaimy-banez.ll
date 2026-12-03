@@ -4,7 +4,7 @@
 
 define void @branch_on_and(i32 %lhs, i32 %rhs, ptr %address) {
 ; CHECK-LABEL: branch_on_and:
-; CHECK:       banez a0, a1, .LBB0_2
+; CHECK:       pa.banez a0, a1, .LBB0_2
 ; CHECK-NOT:   and
 ; CHECK:       ret
   %and = and i32 %lhs, %rhs

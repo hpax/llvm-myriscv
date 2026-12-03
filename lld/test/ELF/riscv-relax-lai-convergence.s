@@ -6,7 +6,7 @@
 
 ## Removing AUIPC moves the target out of gp range; LAI remains usable.
 # CHECK:      <_start>:
-# CHECK-NEXT: lai a0, 0x10004
+# CHECK-NEXT: pa.lai a0, 0x10004
 # CHECK:      <target>:
 # CHECK-NEXT: ret
 

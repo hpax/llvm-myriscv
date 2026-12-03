@@ -9,7 +9,7 @@
 
 # RELOC: R_RISCV_CUSTOM219 target 0x1
 # CHECK:      <_start>:
-# CHECK-NEXT: lai a0, 0x10005
+# CHECK-NEXT: pa.lai a0, 0x10005
 # CHECK:      <target>:
 # CHECK-NEXT: nop
 
@@ -17,7 +17,7 @@
 .attribute arch, "rv32i2p1_xpaimy1p0"
 .globl _start
 _start:
-  lai a0, target+1
+  pa.lai a0, target+1
 
 #--- target.s
 .attribute arch, "rv32i2p1_xpaimy1p0"
