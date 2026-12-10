@@ -1,0 +1,32 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+#
+# RUN: llc -mtriple=riscv32 -mcpu=myriscv -mattr=+zca -run-pass=riscv-late-branch-opt -verify-machineinstrs %s -o - | FileCheck %s
+
+--- |
+  define void @profiled_compress() optsize !prof !0 { ret void }
+
+  !0 = !{!"function_entry_count", i64 100}
+...
+---
+name: profiled_compress
+tracksRegLiveness: true
+body: |
+  bb.0:
+    successors: %bb.1(0x08000000), %bb.2(0x78000000)
+    liveins: $x10
+
+    ; CHECK-LABEL: name: profiled_compress
+    ; CHECK: successors: %bb.1(0x08000000), %bb.2(0x78000000)
+    ; CHECK: $x10 = ADDI killed $x10, -15
+    ; CHECK-NEXT: BEQ_PT killed $x10, $x0, %bb.2
+    ; CHECK-NEXT: PseudoBR %bb.1
+    $x11 = ADDI $x0, 15
+    BEQ killed $x10, killed $x11, %bb.2
+    PseudoBR %bb.1
+
+  bb.1:
+    PseudoRET
+
+  bb.2:
+    PseudoRET
+...
