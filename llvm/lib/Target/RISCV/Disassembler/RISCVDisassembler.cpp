@@ -612,6 +612,10 @@ static constexpr DecoderListEntry DecoderList32[]{
     {DecoderTableRV32Only32, {}, "RV32-only standard 32-bit instructions"},
     {DecoderTableZfinx32, {}, "Zfinx (Float in Integer)"},
     {DecoderTableZdinxRV32Only32, {}, "RV32-only Zdinx (Double in Integer)"},
+    // Let Zicbom decode the standard zero-offset encodings first.
+    {DecoderTableMyRISCVCBO32,
+     {RISCV::FeatureVendorXpaimy},
+     "MyRISCV cache block operations"},
 };
 
 namespace {

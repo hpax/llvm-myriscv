@@ -113,6 +113,15 @@ class MyRISCVTrapI<bits<3> funct3, string mnemonic>
 }
 }
 
+let hasSideEffects = 0, mayLoad = 0, mayStore = 1 in
+class MyRISCVCBO<bits<5> optype, string mnemonic>
+    : RVInstS<0b010, OPC_MISC_MEM, (outs),
+              (ins BasePtr:$rs1, simm12_optional:$imm12), mnemonic,
+              "${imm12}(${rs1})"> {
+  let rs2 = optype;
+  let DecoderNamespace = "MyRISCVCBO";
+}
+
 def SDTMyRISCVExtractI : SDTypeProfile<1, 3, [
   SDTCisVT<0, i32>, SDTCisSameAs<0, 1>,
   SDTCisVT<2, i32>, SDTCisVT<3, i32>
@@ -146,6 +155,10 @@ def simm21_lai : Operand<OtherVT>, ImmLeaf<XLenVT, [{
 }
 
 let Predicates = [HasVendorXpaimy] in {
+def PA_CBO_INVAL : MyRISCVCBO<0b00000, "pa.cbo.inval">, Sched<[]>;
+def PA_CBO_CLEAN : MyRISCVCBO<0b00001, "pa.cbo.clean">, Sched<[]>;
+def PA_CBO_FLUSH : MyRISCVCBO<0b00010, "pa.cbo.flush">, Sched<[]>;
+
 def SH1SUB : MyRISCVStdALURR<0b0110000, 0b010, "pa.sh1sub">;
 def SH2SUB : MyRISCVStdALURR<0b0110000, 0b100, "pa.sh2sub">;
 def SH3SUB : MyRISCVStdALURR<0b0110000, 0b110, "pa.sh3sub">;
