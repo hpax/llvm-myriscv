@@ -10,8 +10,9 @@ BUILD_DIR="${BUILD_DIR:-${REPOSITORY_DIR}/../build}"
 INSTALL_PREFIX="${INSTALL_PREFIX:-/opt/riscv/my}"
 BUILD_TYPE="${BUILD_TYPE:-Release}"
 JOBS="${JOBS:-16}"
+INSTALL="${INSTALL:-1}"
 
-triple=riscv32-myriscv-none-elf
+triple=riscv32-myriscv-elf
 
 # Flags are selected for MCU single-binary applications
 declare -a flags=(-target "$triple" -mcpu=myriscv
@@ -33,12 +34,13 @@ cmake -S "${REPOSITORY_DIR}/llvm" -B "${BUILD_DIR}" -G Ninja \
   -DCMAKE_INSTALL_PREFIX="${INSTALL_PREFIX}" \
   -DLLVM_DEFAULT_TARGET_TRIPLE="$triple" \
   -DLLVM_ENABLE_ASSERTIONS=ON \
-  -DLLVM_ENABLE_PROJECTS='clang;lld' \
+  -DLLVM_ENABLE_PROJECTS='clang;lld;lldb' \
   -DLLVM_ENABLE_RUNTIMES='compiler-rt' \
   -DLLVM_TARGETS_TO_BUILD='RISCV;Native' \
   -DLLVM_BUILD_TOOLS=ON \
-  -DLLVM_BUILD_TESTS=ON \
   -DLLVM_USE_SPLIT_DWARF=ON \
+  -DLLVM_INSTALL_BINUTILS_SYMLINKS=ON \
+  -DBUILD_SHARED_LIBS=ON \
   -DCOMPILER_RT_BUILD_BUILTINS=ON \
   -DCOMPILER_RT_BUILD_SANITIZERS=OFF \
   -DCOMPILER_RT_BUILD_XRAY=OFF \
@@ -49,4 +51,9 @@ cmake -S "${REPOSITORY_DIR}/llvm" -B "${BUILD_DIR}" -G Ninja \
   -DRUNTIMES_builtin_COMPILER_FLAGS="${flags[*]}"
 
 cmake --build "${BUILD_DIR}" --parallel "${JOBS}"
-cmake --install "${BUILD_DIR}"
+
+case "$INSTALL" in
+    [Yy]* | [Tt]* | [Oo][Nn] | [1-9]*)
+	cmake --install "${BUILD_DIR}" ;;
+    *)
+esac
