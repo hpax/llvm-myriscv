@@ -217,6 +217,10 @@ public:
     return GetPropertyAtIndexAs<InterruptSequence>(ePropertyInterruptSequence,
                                                    InterruptSequence::CtrlC);
   }
+
+  bool GetInterruptOnConnect() const {
+    return GetPropertyAtIndexAs<bool>(ePropertyInterruptOnConnect, false);
+  }
 };
 
 std::chrono::seconds ResumeTimeout() { return std::chrono::seconds(5); }
@@ -1042,7 +1046,10 @@ Status ProcessGDBRemote::ConnectToDebugserver(llvm::StringRef connect_url) {
   // to make sure we can then send data to it. If we can't then we aren't
   // actually connected to anything, so try and do the handshake with the
   // remote GDB server and make sure that goes alright.
-  if (!m_gdb_comm.HandshakeWithServer(&error)) {
+  bool interrupt_on_connect =
+      !connect_url.empty() &&
+      GetGlobalPluginProperties().GetInterruptOnConnect();
+  if (!m_gdb_comm.HandshakeWithServer(&error, interrupt_on_connect)) {
     m_gdb_comm.Disconnect();
     if (error.Success())
       error = Status::FromErrorString("not connected to remote gdb server");

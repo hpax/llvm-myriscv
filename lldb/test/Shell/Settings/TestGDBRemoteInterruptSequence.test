@@ -2,6 +2,11 @@
 #
 # RUN: not %lldb -b -s %s 2>&1 | FileCheck %s
 
+settings show plugin.process.gdb-remote.interrupt-on-connect
+# CHECK: plugin.process.gdb-remote.interrupt-on-connect (boolean) = false
+settings set plugin.process.gdb-remote.interrupt-on-connect true
+settings show plugin.process.gdb-remote.interrupt-on-connect
+# CHECK: plugin.process.gdb-remote.interrupt-on-connect (boolean) = true
 settings show plugin.process.gdb-remote.interrupt-sequence
 # CHECK: plugin.process.gdb-remote.interrupt-sequence (enum) = Ctrl-C
 settings set plugin.process.gdb-remote.interrupt-sequence BREAK

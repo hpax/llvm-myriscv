@@ -42,6 +42,19 @@ InterruptSequence GDBRemoteClientBase::GetInterruptSequence() const {
   return ProcessGDBRemote::GetInterruptSequence();
 }
 
+Status GDBRemoteClientBase::SendInterruptSequence() {
+  InterruptSequence sequence = GetInterruptSequence();
+  if (sequence != InterruptSequence::CtrlC)
+    return SendBreak(sequence == InterruptSequence::BreakG);
+
+  const char byte = '\x03';
+  ConnectionStatus status = eConnectionStatusSuccess;
+  Status error;
+  if (Write(&byte, 1, status, &error) != 1 && error.Success())
+    return Status::FromErrorString("failed to write interrupt byte");
+  return error;
+}
+
 StateType GDBRemoteClientBase::SendContinuePacketAndWaitForResponse(
     ContinueDelegate &delegate, const UnixSignals &signals,
     llvm::StringRef payload, std::chrono::seconds interrupt_timeout,
@@ -401,16 +414,7 @@ void GDBRemoteClientBase::Lock::SyncWithContinueThread() {
     if (m_comm.m_async_count == 1) {
       // The sender has sent the continue packet and we are the first async
       // packet. Let's interrupt it.
-      InterruptSequence sequence = m_comm.GetInterruptSequence();
-      Status error;
-      if (sequence != InterruptSequence::CtrlC)
-        error = m_comm.SendBreak(sequence == InterruptSequence::BreakG);
-      else {
-        const char byte = '\x03';
-        ConnectionStatus status = eConnectionStatusSuccess;
-        if (m_comm.Write(&byte, 1, status, &error) != 1 && error.Success())
-          error = Status::FromErrorString("failed to write interrupt byte");
-      }
+      Status error = m_comm.SendInterruptSequence();
       if (error.Fail()) {
         --m_comm.m_async_count;
         LLDB_LOG(log, "failed to send remote interrupt: {0}",
@@ -419,8 +423,7 @@ void GDBRemoteClientBase::Lock::SyncWithContinueThread() {
         return;
       }
       m_comm.m_interrupt_endpoint = steady_clock::now() + m_interrupt_timeout;
-      LLDB_LOG(log, "sent remote interrupt sequence {0}",
-               static_cast<int>(sequence));
+      LLDB_LOG(log, "sent remote interrupt");
     }
     m_comm.m_cv.wait(lock, [this] { return !m_comm.m_is_running; });
     m_did_interrupt = true;

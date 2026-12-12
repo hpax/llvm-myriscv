@@ -14,6 +14,10 @@ let Definition = "processgdbremote", Path = "plugin.process.gdb-remote" in {
     DefaultEnumValue<"static_cast<uint64_t>(InterruptSequence::CtrlC)">,
     EnumValues<"OptionEnumValues(g_interrupt_sequence_values)">,
     Desc<"Sequence used to interrupt a running remote target: Ctrl-C, BREAK, or BREAK-g. BREAK requires a serial terminal.">;
+  def InterruptOnConnect: Property<"interrupt-on-connect", "Boolean">,
+    Global,
+    DefaultFalse,
+    Desc<"Send the configured interrupt sequence before the remote handshake and wait up to packet-timeout for an initial stop reply.">;
   def TargetDefinitionFile: Property<"target-definition-file", "FileSpec">,
     Global,
     DefaultStringValue<"">,

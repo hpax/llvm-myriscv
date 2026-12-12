@@ -1,3 +1,5 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
 import lldb
 import binascii
 import os
@@ -10,6 +12,46 @@ from lldbsuite.test.lldbgdbclient import GDBRemoteTestBase
 @skipIfRemote
 class TestProcessConnect(GDBRemoteTestBase):
     NO_DEBUG_INFO_TESTCASE = True
+
+    def test_interrupt_on_connect(self):
+        class InterruptResponder(MockGDBServerResponder):
+            def interrupt(self):
+                return "T05thread:47;"
+
+        self.server.responder = InterruptResponder()
+        self.runCmd("settings set plugin.process.gdb-remote.interrupt-on-connect true")
+        self.addTearDownHook(
+            lambda: self.runCmd(
+                "settings set plugin.process.gdb-remote.interrupt-on-connect false"
+            )
+        )
+        target = self.createTarget("a.yaml")
+        process = self.connect(target)
+        received = self.server.responder.packetLog.get_received()
+        self.assertIs(received[0], MockGDBServer.PACKET_INTERRUPT)
+        self.assertEqual(process.GetState(), lldb.eStateStopped)
+        process.Kill()
+
+    @skipIfWindows
+    def test_interrupt_on_connect_unsupported_break(self):
+        self.runCmd("settings set plugin.process.gdb-remote.interrupt-on-connect true")
+        self.runCmd("settings set plugin.process.gdb-remote.interrupt-sequence BREAK")
+        self.addTearDownHook(
+            lambda: self.runCmd(
+                "settings set plugin.process.gdb-remote.interrupt-on-connect false"
+            )
+        )
+        self.addTearDownHook(
+            lambda: self.runCmd(
+                "settings set plugin.process.gdb-remote.interrupt-sequence Ctrl-C"
+            )
+        )
+        self.createTarget("a.yaml")
+        self.expect(
+            "process connect --plugin gdb-remote " + self.server.get_connect_url(),
+            error=True,
+            substrs=["serial BREAK requires a terminal"],
+        )
 
     def test_gdb_remote_sync(self):
         """Test the gdb-remote command in synchronous mode"""

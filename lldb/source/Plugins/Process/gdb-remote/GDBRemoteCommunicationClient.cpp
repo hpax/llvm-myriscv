@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 
@@ -87,8 +88,32 @@ GDBRemoteCommunicationClient::~GDBRemoteCommunicationClient() {
     Disconnect();
 }
 
-bool GDBRemoteCommunicationClient::HandshakeWithServer(Status *error_ptr) {
+bool GDBRemoteCommunicationClient::HandshakeWithServer(
+    Status *error_ptr, bool interrupt_on_connect) {
   ResetDiscoverableSettings(false);
+
+  if (interrupt_on_connect) {
+    m_send_acks = true;
+    Status error = SendInterruptSequence();
+    if (error.Fail()) {
+      if (error_ptr)
+        *error_ptr = std::move(error);
+      return false;
+    }
+
+    // Consume an unsolicited stop reply before it can be mistaken for the
+    // acknowledgement or response to the first handshake packet. Some stubs
+    // do not send a reply when already stopped.
+    StringExtractorGDBRemote response;
+    PacketResult result = ReadPacket(response, GetPacketTimeout(), false);
+    if (result != PacketResult::Success &&
+        result != PacketResult::ErrorReplyTimeout) {
+      if (error_ptr)
+        *error_ptr = Status::FromErrorString(
+            "failed to read the initial interrupt response");
+      return false;
+    }
+  }
 
   // Start the read thread after we send the handshake ack since if we fail to
   // send the handshake ack, there is no reason to continue...

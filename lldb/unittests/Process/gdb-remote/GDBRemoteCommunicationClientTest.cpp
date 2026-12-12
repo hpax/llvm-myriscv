@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 #include "Plugins/Process/gdb-remote/GDBRemoteCommunicationClient.h"
@@ -34,6 +35,22 @@ typedef GDBRemoteCommunication::PacketResult PacketResult;
 
 struct TestClient : public GDBRemoteCommunicationClient {
   TestClient() { m_send_acks = false; }
+
+  InterruptSequence sequence = InterruptSequence::CtrlC;
+  InterruptSequence GetInterruptSequence() const override { return sequence; }
+};
+
+class BreakConnection : public ConnectionFileDescriptor {
+public:
+  using ConnectionFileDescriptor::ConnectionFileDescriptor;
+
+  Status SendBreak() override {
+    ConnectionStatus status;
+    Status error;
+    if (Write("!", 1, status, &error) != 1 && error.Success())
+      return Status::FromErrorString("failed to simulate BREAK");
+    return error;
+  }
 };
 
 void Handle_QThreadSuffixSupported(MockServer &server, bool supported) {
@@ -78,6 +95,64 @@ protected:
   TestClient client;
   MockServer server;
 };
+
+TEST_F(GDBRemoteCommunicationClientTest, InterruptBeforeHandshake) {
+  for (InterruptSequence sequence :
+       {InterruptSequence::CtrlC, InterruptSequence::Break,
+        InterruptSequence::BreakG}) {
+    llvm::Expected<Socket::Pair> pair = Socket::CreatePair();
+    ASSERT_THAT_EXPECTED(pair, llvm::Succeeded());
+    TestClient test_client;
+    MockServer test_server;
+    test_client.sequence = sequence;
+    test_client.SetConnection(
+        std::make_unique<BreakConnection>(std::move(pair->first)));
+    test_server.SetConnection(
+        std::make_unique<ConnectionFileDescriptor>(std::move(pair->second)));
+
+    Status error;
+    auto result = std::async(std::launch::async, [&] {
+      return test_client.HandshakeWithServer(&error, true);
+    });
+    ConnectionStatus status;
+    char byte;
+    ASSERT_EQ(1u, test_server.Read(&byte, 1, std::chrono::seconds(2), status,
+                                   nullptr));
+    EXPECT_EQ(sequence == InterruptSequence::CtrlC ? '\x03' : '!', byte);
+    if (sequence == InterruptSequence::BreakG) {
+      ASSERT_EQ(1u, test_server.Read(&byte, 1, std::chrono::seconds(2), status,
+                                     nullptr));
+      EXPECT_EQ('g', byte);
+    }
+
+    ASSERT_EQ(PacketResult::Success, test_server.SendPacket("T05thread:1;"));
+    StringExtractorGDBRemote request;
+    ASSERT_EQ(PacketResult::Success, test_server.GetPacket(request));
+    ASSERT_EQ("QStartNoAckMode", request.GetStringRef());
+    ASSERT_EQ(1u, test_server.Write("+", 1, status, nullptr));
+    ASSERT_EQ(PacketResult::Success, test_server.SendPacket("OK"));
+    ASSERT_TRUE(result.get()) << error.AsCString();
+  }
+}
+
+TEST_F(GDBRemoteCommunicationClientTest, InterruptWithoutStopReply) {
+  client.SetPacketTimeout(std::chrono::seconds(0));
+  Status error;
+  auto result = std::async(std::launch::async, [&] {
+    return client.HandshakeWithServer(&error, true);
+  });
+  ConnectionStatus status;
+  char byte;
+  ASSERT_EQ(1u,
+            server.Read(&byte, 1, std::chrono::seconds(2), status, nullptr));
+  ASSERT_EQ('\x03', byte);
+  StringExtractorGDBRemote request;
+  ASSERT_EQ(PacketResult::Success, server.GetPacket(request));
+  ASSERT_EQ("QStartNoAckMode", request.GetStringRef());
+  ASSERT_EQ(1u, server.Write("+", 1, status, nullptr));
+  ASSERT_EQ(PacketResult::Success, server.SendPacket("OK"));
+  ASSERT_TRUE(result.get()) << error.AsCString();
+}
 
 TEST_F(GDBRemoteCommunicationClientTest, vCont_c) {
   std::future<bool> write_result = std::async(

@@ -67,7 +67,8 @@ public:
 
   // After connecting, send the handshake to the server to make sure
   // we are communicating with it.
-  bool HandshakeWithServer(Status *error_ptr);
+  bool HandshakeWithServer(Status *error_ptr,
+                           bool interrupt_on_connect = false);
 
   bool GetThreadSuffixSupported();
 

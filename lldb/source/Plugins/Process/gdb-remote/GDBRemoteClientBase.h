@@ -50,6 +50,9 @@ public:
   bool Interrupt(std::chrono::seconds interrupt_timeout,
                  Status *error = nullptr);
 
+  /// Send the configured interrupt sequence without waiting for a stop.
+  Status SendInterruptSequence();
+
   lldb::StateType SendContinuePacketAndWaitForResponse(
       ContinueDelegate &delegate, const UnixSignals &signals,
       llvm::StringRef payload, std::chrono::seconds interrupt_timeout,
