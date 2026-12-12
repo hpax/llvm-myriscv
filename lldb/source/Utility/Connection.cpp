@@ -7,7 +7,12 @@
 //===----------------------------------------------------------------------===//
 
 #include "lldb/Utility/Connection.h"
+#include "lldb/Utility/Status.h"
 
 using namespace lldb_private;
 
 Connection::~Connection() = default;
+
+Status Connection::SendBreak() {
+  return Status::FromErrorString("serial BREAK is not supported");
+}

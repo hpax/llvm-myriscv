@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 
@@ -122,6 +123,21 @@ size_t Communication::WriteAll(const void *src, size_t src_len,
                            src_len - total_written, status, error_ptr);
   while (status == eConnectionStatusSuccess && total_written < src_len);
   return total_written;
+}
+
+Status Communication::SendBreak(bool send_g) {
+  lldb::ConnectionSP connection_sp(m_connection_sp);
+  std::lock_guard<std::mutex> guard(m_write_mutex);
+  if (!connection_sp)
+    return Status::FromErrorString("Invalid connection.");
+  Status error = connection_sp->SendBreak();
+  if (error.Fail() || !send_g)
+    return error;
+  ConnectionStatus status = eConnectionStatusSuccess;
+  const char byte = 'g';
+  if (connection_sp->Write(&byte, 1, status, &error) != 1 && error.Success())
+    return Status::FromErrorString("failed to write interrupt byte");
+  return error;
 }
 
 size_t Communication::ReadFromConnection(void *dst, size_t dst_len,

@@ -143,6 +143,10 @@ public:
   size_t WriteAll(const void *src, size_t src_len,
                   lldb::ConnectionStatus &status, Status *error_ptr);
 
+  /// Send an out-of-band serial BREAK and optionally a following 'g' byte.
+  /// Both operations are serialized with other writes.
+  Status SendBreak(bool send_g = false);
+
   /// Sets the connection that it to be used by this class.
   ///
   /// By making a communication class that uses different connections it

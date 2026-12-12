@@ -142,6 +142,9 @@ public:
   virtual size_t Write(const void *dst, size_t dst_len,
                        lldb::ConnectionStatus &status, Status *error_ptr) = 0;
 
+  /// Send an out-of-band serial BREAK, or return an error if unsupported.
+  virtual Status SendBreak();
+
   /// Returns a URI that describes this connection object
   ///
   /// Subclasses may override this function.

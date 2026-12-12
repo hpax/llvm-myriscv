@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 
@@ -181,6 +182,24 @@ ConnectionFileDescriptor::Connect(llvm::StringRef path,
 
 bool ConnectionFileDescriptor::InterruptRead() {
   return !errorToBool(m_pipe.Write("i", 1).takeError());
+}
+
+Status ConnectionFileDescriptor::SendBreak() {
+#if LLDB_ENABLE_POSIX
+  if (m_shutting_down)
+    return Status::FromErrorString("shutting down");
+  if (!m_io_sp || !m_io_sp->IsValid() ||
+      m_io_sp->GetFdType() != IOObject::eFDTypeFile)
+    return Status::FromErrorString("serial BREAK requires a terminal");
+  int fd = m_io_sp->GetWaitableHandle();
+  if (!::isatty(fd))
+    return Status::FromErrorString("serial BREAK requires a terminal");
+  if (::tcsendbreak(fd, 0) != 0)
+    return Status::FromErrno();
+  return Status();
+#else
+  return Status::FromErrorString("serial BREAK is not supported");
+#endif
 }
 
 ConnectionStatus ConnectionFileDescriptor::Disconnect(Status *error_ptr) {
