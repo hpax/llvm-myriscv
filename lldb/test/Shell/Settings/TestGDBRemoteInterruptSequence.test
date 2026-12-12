@@ -1,0 +1,14 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+#
+# RUN: not %lldb -b -s %s 2>&1 | FileCheck %s
+
+settings show plugin.process.gdb-remote.interrupt-sequence
+# CHECK: plugin.process.gdb-remote.interrupt-sequence (enum) = Ctrl-C
+settings set plugin.process.gdb-remote.interrupt-sequence BREAK
+settings show plugin.process.gdb-remote.interrupt-sequence
+# CHECK: plugin.process.gdb-remote.interrupt-sequence (enum) = BREAK
+settings set plugin.process.gdb-remote.interrupt-sequence BREAK-g
+settings show plugin.process.gdb-remote.interrupt-sequence
+# CHECK: plugin.process.gdb-remote.interrupt-sequence (enum) = BREAK-g
+settings set plugin.process.gdb-remote.interrupt-sequence invalid
+# CHECK: error:

@@ -73,6 +73,8 @@ public:
 
   static std::chrono::milliseconds GetPacketTestDelay();
 
+  static InterruptSequence GetInterruptSequence();
+
   ArchSpec GetSystemArchitecture() override;
 
   // Check if a given Process

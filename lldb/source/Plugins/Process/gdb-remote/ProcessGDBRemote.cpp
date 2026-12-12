@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 
@@ -149,6 +150,15 @@ void DumpProcessGDBRemotePacketHistory(void *p, const char *path) {
 
 namespace {
 
+static constexpr OptionEnumValueElement g_interrupt_sequence_values[] = {
+    {static_cast<int>(InterruptSequence::CtrlC), "Ctrl-C",
+     "Send an in-band Ctrl-C byte."},
+    {static_cast<int>(InterruptSequence::Break), "BREAK",
+     "Send an out-of-band serial BREAK."},
+    {static_cast<int>(InterruptSequence::BreakG), "BREAK-g",
+     "Send a serial BREAK followed by 'g'."},
+};
+
 #define LLDB_PROPERTIES_processgdbremote
 #include "ProcessGDBRemoteProperties.inc"
 
@@ -201,6 +211,11 @@ public:
     const uint32_t idx = ePropertyPacketTestDelay;
     return GetPropertyAtIndexAs<uint64_t>(
         idx, g_processgdbremote_properties[idx].default_uint_value);
+  }
+
+  InterruptSequence GetInterruptSequence() const {
+    return GetPropertyAtIndexAs<InterruptSequence>(ePropertyInterruptSequence,
+                                                   InterruptSequence::CtrlC);
   }
 };
 
@@ -272,6 +287,10 @@ std::chrono::seconds ProcessGDBRemote::GetPacketTimeout() {
 std::chrono::milliseconds ProcessGDBRemote::GetPacketTestDelay() {
   return std::chrono::milliseconds(
       GetGlobalPluginProperties().GetPacketTestDelay());
+}
+
+InterruptSequence ProcessGDBRemote::GetInterruptSequence() {
+  return GetGlobalPluginProperties().GetInterruptSequence();
 }
 
 ArchSpec ProcessGDBRemote::GetSystemArchitecture() {
@@ -2815,10 +2834,10 @@ Status ProcessGDBRemote::DoHalt(bool &caused_stop) {
     // We are being asked to halt during an attach. We used to just close our
     // file handle and debugserver will go away, but with remote proxies, it
     // is better to send a positive signal, so let's send the interrupt first...
-    caused_stop = m_gdb_comm.Interrupt(GetInterruptTimeout());
+    caused_stop = m_gdb_comm.Interrupt(GetInterruptTimeout(), &error);
     m_gdb_comm.Disconnect();
   } else
-    caused_stop = m_gdb_comm.Interrupt(GetInterruptTimeout());
+    caused_stop = m_gdb_comm.Interrupt(GetInterruptTimeout(), &error);
   return error;
 }
 

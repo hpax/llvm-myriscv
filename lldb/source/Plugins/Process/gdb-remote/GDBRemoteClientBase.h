@@ -11,6 +11,7 @@
 
 #include "GDBRemoteCommunication.h"
 #include "lldb/Utility/Broadcaster.h"
+#include "lldb/Utility/Status.h"
 #include "llvm/ADT/STLFunctionalExtras.h"
 #include "llvm/ADT/StringRef.h"
 #include <chrono>
@@ -20,6 +21,8 @@
 
 namespace lldb_private {
 namespace process_gdb_remote {
+
+enum class InterruptSequence { CtrlC, Break, BreakG };
 
 class GDBRemoteClientBase : public GDBRemoteCommunication, public Broadcaster {
 public:
@@ -44,7 +47,8 @@ public:
 
   bool SendAsyncSignal(int signo, std::chrono::seconds interrupt_timeout);
 
-  bool Interrupt(std::chrono::seconds interrupt_timeout);
+  bool Interrupt(std::chrono::seconds interrupt_timeout,
+                 Status *error = nullptr);
 
   lldb::StateType SendContinuePacketAndWaitForResponse(
       ContinueDelegate &delegate, const UnixSignals &signals,
@@ -97,12 +101,15 @@ public:
     // connection.
     bool DidInterrupt() const { return m_did_interrupt; }
 
+    Status TakeError() { return std::move(m_error); }
+
   private:
     std::unique_lock<std::recursive_mutex> m_async_lock;
     GDBRemoteClientBase &m_comm;
     std::chrono::seconds m_interrupt_timeout;
     bool m_acquired;
     bool m_did_interrupt;
+    Status m_error;
 
     void SyncWithContinueThread();
   };
@@ -114,6 +121,8 @@ protected:
                                      bool sync_on_timeout = true);
 
   virtual void OnRunPacketSent(bool first);
+
+  virtual InterruptSequence GetInterruptSequence() const;
 
 private:
   /// Variables handling synchronization between the Continue thread and any

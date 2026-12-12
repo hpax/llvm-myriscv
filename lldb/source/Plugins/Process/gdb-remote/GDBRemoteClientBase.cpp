@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 
@@ -14,6 +15,7 @@
 #include "lldb/Target/UnixSignals.h"
 #include "lldb/Utility/LLDBAssert.h"
 
+#include "ProcessGDBRemote.h"
 #include "ProcessGDBRemoteLog.h"
 
 using namespace lldb;
@@ -35,6 +37,10 @@ GDBRemoteClientBase::ContinueDelegate::~ContinueDelegate() = default;
 GDBRemoteClientBase::GDBRemoteClientBase(const char *comm_name)
     : GDBRemoteCommunication(comm_name), Broadcaster(nullptr, comm_name),
       m_async_count(0), m_is_running(false), m_should_stop(false) {}
+
+InterruptSequence GDBRemoteClientBase::GetInterruptSequence() const {
+  return ProcessGDBRemote::GetInterruptSequence();
+}
 
 StateType GDBRemoteClientBase::SendContinuePacketAndWaitForResponse(
     ContinueDelegate &delegate, const UnixSignals &signals,
@@ -170,8 +176,11 @@ bool GDBRemoteClientBase::SendAsyncSignal(
   return true;
 }
 
-bool GDBRemoteClientBase::Interrupt(std::chrono::seconds interrupt_timeout) {
+bool GDBRemoteClientBase::Interrupt(std::chrono::seconds interrupt_timeout,
+                                    Status *error) {
   Lock lock(*this, interrupt_timeout);
+  if (error)
+    *error = lock.TakeError();
   if (!lock.DidInterrupt())
     return false;
   m_should_stop = true;
@@ -392,18 +401,26 @@ void GDBRemoteClientBase::Lock::SyncWithContinueThread() {
     if (m_comm.m_async_count == 1) {
       // The sender has sent the continue packet and we are the first async
       // packet. Let's interrupt it.
-      const char ctrl_c = '\x03';
-      ConnectionStatus status = eConnectionStatusSuccess;
-      size_t bytes_written = m_comm.Write(&ctrl_c, 1, status, nullptr);
-      if (bytes_written == 0) {
+      InterruptSequence sequence = m_comm.GetInterruptSequence();
+      Status error;
+      if (sequence != InterruptSequence::CtrlC)
+        error = m_comm.SendBreak(sequence == InterruptSequence::BreakG);
+      else {
+        const char byte = '\x03';
+        ConnectionStatus status = eConnectionStatusSuccess;
+        if (m_comm.Write(&byte, 1, status, &error) != 1 && error.Success())
+          error = Status::FromErrorString("failed to write interrupt byte");
+      }
+      if (error.Fail()) {
         --m_comm.m_async_count;
-        LLDB_LOGF(log, "GDBRemoteClientBase::Lock::Lock failed to send "
-                       "interrupt packet");
+        LLDB_LOG(log, "failed to send remote interrupt: {0}",
+                 error.AsCString());
+        m_error = std::move(error);
         return;
       }
       m_comm.m_interrupt_endpoint = steady_clock::now() + m_interrupt_timeout;
-      if (log)
-        log->PutCString("GDBRemoteClientBase::Lock::Lock sent packet: \\x03");
+      LLDB_LOG(log, "sent remote interrupt sequence {0}",
+               static_cast<int>(sequence));
     }
     m_comm.m_cv.wait(lock, [this] { return !m_comm.m_is_running; });
     m_did_interrupt = true;

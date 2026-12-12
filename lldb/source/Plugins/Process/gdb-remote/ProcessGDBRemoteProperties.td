@@ -9,6 +9,11 @@ let Definition = "processgdbremote", Path = "plugin.process.gdb-remote" in {
     DefaultUnsignedValue<5>,
 #endif
     Desc<"Specify the default packet timeout in seconds.">;
+  def InterruptSequence: Property<"interrupt-sequence", "Enum">,
+    Global,
+    DefaultEnumValue<"static_cast<uint64_t>(InterruptSequence::CtrlC)">,
+    EnumValues<"OptionEnumValues(g_interrupt_sequence_values)">,
+    Desc<"Sequence used to interrupt a running remote target: Ctrl-C, BREAK, or BREAK-g. BREAK requires a serial terminal.">;
   def TargetDefinitionFile: Property<"target-definition-file", "FileSpec">,
     Global,
     DefaultStringValue<"">,

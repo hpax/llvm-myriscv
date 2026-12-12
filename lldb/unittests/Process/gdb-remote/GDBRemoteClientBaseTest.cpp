@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 
@@ -47,6 +48,23 @@ struct TestClient : public GDBRemoteClientBase {
   TestClient() : GDBRemoteClientBase("test.client") {
     m_send_acks = false;
   }
+
+  InterruptSequence sequence = InterruptSequence::CtrlC;
+  InterruptSequence GetInterruptSequence() const override { return sequence; }
+};
+
+class BreakConnection : public ConnectionFileDescriptor {
+public:
+  BreakConnection(std::unique_ptr<Socket> socket, std::promise<void> &sent)
+      : ConnectionFileDescriptor(std::move(socket)), m_sent(sent) {}
+
+  Status SendBreak() override {
+    m_sent.set_value();
+    return Status();
+  }
+
+private:
+  std::promise<void> &m_sent;
 };
 
 class GDBRemoteClientBaseTest : public GDBRemoteTest {
@@ -192,7 +210,9 @@ TEST_F(GDBRemoteClientBaseTest, SendContinueAndInterrupt) {
   StringExtractorGDBRemote continue_response, response;
 
   // Interrupt should do nothing when we're not running.
-  ASSERT_FALSE(client.Interrupt(g_timeout));
+  Status error;
+  ASSERT_FALSE(client.Interrupt(g_timeout, &error));
+  ASSERT_TRUE(error.Success());
 
   // Continue. After the run packet is sent, send an interrupt.
   std::future<StateType> continue_state = std::async(
@@ -213,6 +233,56 @@ TEST_F(GDBRemoteClientBaseTest, SendContinueAndInterrupt) {
   ASSERT_EQ(eStateStopped, continue_state.get());
   ASSERT_EQ("T13", continue_response.GetStringRef());
   ASSERT_TRUE(async_result.get());
+}
+
+TEST_F(GDBRemoteClientBaseTest, SendContinueAndSerialBreak) {
+  for (InterruptSequence sequence :
+       {InterruptSequence::Break, InterruptSequence::BreakG}) {
+    llvm::Expected<Socket::Pair> pair = Socket::CreatePair();
+    ASSERT_THAT_EXPECTED(pair, llvm::Succeeded());
+    std::promise<void> break_sent;
+    std::future<void> break_future = break_sent.get_future();
+    client.SetConnection(
+        std::make_unique<BreakConnection>(std::move(pair->first), break_sent));
+    server.SetConnection(
+        std::make_unique<ConnectionFileDescriptor>(std::move(pair->second)));
+    client.sequence = sequence;
+
+    StringExtractorGDBRemote continue_response, response;
+    std::future<StateType> continue_state = std::async(
+        std::launch::async, [&] { return SendCPacket(continue_response); });
+    ASSERT_EQ(PacketResult::Success, server.GetPacket(response));
+    ASSERT_EQ("c", response.GetStringRef());
+    WaitForRunEvent();
+
+    std::future<bool> interrupt_result = std::async(
+        std::launch::async, [&] { return client.Interrupt(g_timeout); });
+    break_future.wait();
+    if (sequence == InterruptSequence::BreakG) {
+      char byte = 0;
+      ConnectionStatus status;
+      ASSERT_EQ(
+          1u, server.Read(&byte, 1, std::chrono::seconds(2), status, nullptr));
+      ASSERT_EQ('g', byte);
+    }
+    ASSERT_EQ(PacketResult::Success, server.SendPacket("T13"));
+    ASSERT_EQ(eStateStopped, continue_state.get());
+    ASSERT_TRUE(interrupt_result.get());
+  }
+}
+
+TEST_F(GDBRemoteClientBaseTest, SerialBreakRejectsSocket) {
+  client.sequence = InterruptSequence::Break;
+  StringExtractorGDBRemote continue_response, response;
+  std::future<StateType> continue_state = std::async(
+      std::launch::async, [&] { return SendCPacket(continue_response); });
+  ASSERT_EQ(PacketResult::Success, server.GetPacket(response));
+  WaitForRunEvent();
+  Status error;
+  ASSERT_FALSE(client.Interrupt(g_timeout, &error));
+  ASSERT_TRUE(error.Fail());
+  ASSERT_EQ(PacketResult::Success, server.SendPacket("T01"));
+  ASSERT_EQ(eStateStopped, continue_state.get());
 }
 
 TEST_F(GDBRemoteClientBaseTest, SendContinueAndLateInterrupt) {
