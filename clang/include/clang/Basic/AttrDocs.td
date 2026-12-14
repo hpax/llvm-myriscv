@@ -7185,9 +7185,10 @@ declarations with `preferred_name`. This is intended to be fixed in the future.
 }
 
 def PreserveMostDocs : Documentation {
+  // Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
   let Category = DocCatCallingConvs;
   let Content = [{
-On X86-64 and AArch64 targets, this attribute changes the calling convention of
+On X86-64, AArch64 and RISC-V targets, this attribute changes the calling convention of
 a function. The `preserve_most` calling convention attempts to make the code
 in the caller as unintrusive as possible. This convention behaves identically
 to the `C` calling convention on how arguments and return values are passed,
@@ -7202,6 +7203,11 @@ apply for values returned in callee-saved registers.
   (XMMs/YMMs) are not preserved and need to be saved by the caller.
 - On AArch64 the callee preserve all general purpose registers, except X0-X8 and
   X16-X18.
+- On RISC-V the callee preserves s0-s11, a0-a7 and t4-t6, except the actual
+  result registers. t0-t3 are scratch registers. No floating-point or vector
+  registers are guaranteed preserved, even under a hard-float ABI. On RV32E
+  and RV64E, only the available registers are covered. The normal obligations
+  for sp, gp, tp and the entry return address remain unchanged.
 
 The idea behind this convention is to support calls to runtime functions
 that have a hot path and a cold path. The hot path is usually a small piece
@@ -7218,15 +7224,16 @@ doesn't prevent the inliner from inlining the function call.
 This convention was created to optimize certain runtime calls to the
 Objective-C runtime, but it is not limited to that runtime; it is also used by
 other runtimes and libraries, such as the Swift runtime and the Linux kernel.
-The current implementation only supports X86-64 and AArch64, but the intention
+The current implementation supports X86-64, AArch64 and RISC-V, but the intention
 is to support more architectures in the future.
   }];
 }
 
 def PreserveAllDocs : Documentation {
+  // Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
   let Category = DocCatCallingConvs;
   let Content = [{
-On X86-64 and AArch64 targets, this attribute changes the calling convention of
+On X86-64, AArch64 and RISC-V targets, this attribute changes the calling convention of
 a function. The `preserve_all` calling convention attempts to make the code
 in the caller even less intrusive than the `preserve_most` calling convention.
 This calling convention also behaves identical to the `C` calling convention
@@ -7243,6 +7250,16 @@ returned in callee-saved registers.
 - On AArch64 the callee preserve all general purpose registers, except X0-X8 and
   X16-X18. Furthermore it also preserves lower 128 bits of V8-V31 SIMD - floating
   point registers.
+- On RISC-V the integer-register rules match `preserve_most`. Additionally,
+  all floating-point registers are preserved at the agreed target ISA's full
+  width (32 bits with F, 64 bits with D), except actual result registers.
+  This applies even with a soft-float argument ABI. Vector registers and
+  control/status state gain no additional preservation guarantees.
+
+On RISC-V, preservation refers to contents at callee entry, after arguments
+have been prepared. Unused potential result registers remain preserved.
+The calling convention uses the normal C ABI's argument, result and variadic
+assignments. Callers and callees must agree on the preserved FP width.
 
 The idea behind this convention is to support calls to runtime functions
 that don't need to call out to any other functions.
