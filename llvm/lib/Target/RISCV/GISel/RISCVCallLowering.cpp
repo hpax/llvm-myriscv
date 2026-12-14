@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 //
@@ -417,9 +418,9 @@ bool RISCVCallLowering::lowerReturn(MachineIRBuilder &MIRBuilder,
         !handleAssignments(Handler, SplitRetInfos, CCInfo, RetLocs, MIRBuilder))
       return false;
 
-    // A preserve_mostcc function does not preserve its return registers, as
+    // Preserve conventions do not preserve their return registers, as
     // restoring them in the epilogue would clobber the return value.
-    if (CC == CallingConv::PreserveMost)
+    if (CC == CallingConv::PreserveMost || CC == CallingConv::PreserveAll)
       for (CCValAssign &VA : RetLocs)
         MF.getRegInfo().disableCalleeSavedRegister(VA.getLocReg());
 
@@ -650,9 +651,9 @@ bool RISCVCallLowering::lowerCall(MachineIRBuilder &MIRBuilder,
     Call->setCFIType(MF, Info.CFIType->getZExtValue());
   const TargetRegisterInfo *TRI = Subtarget.getRegisterInfo();
   const uint32_t *Mask = TRI->getCallPreservedMask(MF, Info.CallConv);
-  // A preserve_mostcc callee does not preserve its return registers.
-  if (CC == CallingConv::PreserveMost && Info.CanLowerReturn &&
-      !Info.OrigRet.Ty->isVoidTy()) {
+  // Preserve conventions do not preserve their return registers.
+  if ((CC == CallingConv::PreserveMost || CC == CallingConv::PreserveAll) &&
+      Info.CanLowerReturn && !Info.OrigRet.Ty->isVoidTy()) {
     SmallVector<ArgInfo, 4> SplitRetInfos;
     SmallVector<CCValAssign, 16> RetLocs;
     CCState RetCCInfo(CC, Info.IsVarArg, MF, RetLocs,
@@ -663,7 +664,7 @@ bool RISCVCallLowering::lowerCall(MachineIRBuilder &MIRBuilder,
       return false;
 
     if (!RetLocs.empty())
-      Mask = getPreserveMostCallPreservedMask(MF, RetLocs);
+      Mask = getRISCVPreserveCallPreservedMask(MF, CC, RetLocs);
   }
   Call.addRegMask(Mask).setOperandDead(2); // $x1 (ra)
 

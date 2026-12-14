@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 //
@@ -58,17 +59,16 @@ bool llvm::RetCC_RISCV(unsigned ValNo, MVT ValVT, MVT LocVT,
 }
 
 const uint32_t *
-llvm::getPreserveMostCallPreservedMask(MachineFunction &MF,
-                                       ArrayRef<CCValAssign> RetLocs) {
+llvm::getRISCVPreserveCallPreservedMask(MachineFunction &MF, CallingConv::ID CC,
+                                        ArrayRef<CCValAssign> RetLocs) {
   const auto *TRI = MF.getSubtarget<RISCVSubtarget>().getRegisterInfo();
-  const uint32_t *Mask =
-      TRI->getCallPreservedMask(MF, CallingConv::PreserveMost);
+  const uint32_t *Mask = TRI->getCallPreservedMask(MF, CC);
   uint32_t *NewMask = MF.allocateRegMask();
   llvm::copy(ArrayRef(Mask, MachineOperand::getRegMaskSize(TRI->getNumRegs())),
              NewMask);
   for (const CCValAssign &VA : RetLocs)
-    for (MCPhysReg SubReg : TRI->subregs_inclusive(VA.getLocReg()))
-      NewMask[SubReg / 32] &= ~(1u << (SubReg % 32));
+    for (MCRegAliasIterator AI(VA.getLocReg(), TRI, true); AI.isValid(); ++AI)
+      NewMask[*AI / 32] &= ~(1u << (*AI % 32));
   return NewMask;
 }
 

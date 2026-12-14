@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 //
@@ -76,6 +77,16 @@ RISCVRegisterInfo::getCalleeSavedRegs(const MachineFunction *MF) const {
   if (MF->getFunction().getCallingConv() == CallingConv::PreserveMost)
     return Subtarget.hasStdExtE() ? CSR_RT_MostRegs_RVE_SaveList
                                   : CSR_RT_MostRegs_SaveList;
+  if (MF->getFunction().getCallingConv() == CallingConv::PreserveAll) {
+    if (Subtarget.hasStdExtD())
+      return Subtarget.hasStdExtE() ? CSR_RT_AllRegs_F64_RVE_SaveList
+                                    : CSR_RT_AllRegs_F64_SaveList;
+    if (Subtarget.hasStdExtF())
+      return Subtarget.hasStdExtE() ? CSR_RT_AllRegs_F32_RVE_SaveList
+                                    : CSR_RT_AllRegs_F32_SaveList;
+    return Subtarget.hasStdExtE() ? CSR_RT_MostRegs_RVE_SaveList
+                                  : CSR_RT_MostRegs_SaveList;
+  }
   if (MF->getFunction().hasFnAttribute("interrupt")) {
     if (Subtarget.hasVInstructions()) {
       if (Subtarget.hasStdExtD())
@@ -975,6 +986,16 @@ RISCVRegisterInfo::getCallPreservedMask(const MachineFunction & MF,
     if (RISCVABI::isRVE(ABI))
       return CSR_RT_MostRegs_RVE_RegMask;
     return CSR_RT_MostRegs_RegMask;
+  }
+  if (CC == CallingConv::PreserveAll) {
+    if (Subtarget.hasStdExtD())
+      return RISCVABI::isRVE(ABI) ? CSR_RT_AllRegs_F64_RVE_RegMask
+                                  : CSR_RT_AllRegs_F64_RegMask;
+    if (Subtarget.hasStdExtF())
+      return RISCVABI::isRVE(ABI) ? CSR_RT_AllRegs_F32_RVE_RegMask
+                                  : CSR_RT_AllRegs_F32_RegMask;
+    return RISCVABI::isRVE(ABI) ? CSR_RT_MostRegs_RVE_RegMask
+                                : CSR_RT_MostRegs_RegMask;
   }
   if (RISCVABI::isRVE(ABI))
     return CSR_ILP32E_LP64E_RegMask;

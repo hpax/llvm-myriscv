@@ -416,8 +416,7 @@ added in the future:
     - On AArch64 the callee preserves all general purpose registers, except
       X0-X8 and X16-X18. Not allowed with `nest`.
 
-    - On RISC-V the callee preserves x8-x31 except the x28 register and the
-      return registers, if any.
+    - On RISC-V see {ref}`riscv-preserve-calling-conventions`.
 
     - On LoongArch the callee preserves r4-r31 except r12-r15 and r20-r21 registers.
 
@@ -456,6 +455,8 @@ added in the future:
     - On AArch64 the callee preserves all general purpose registers, except
       X0-X8 and X16-X18. Furthermore it also preserves lower 128 bits of V8-V31
       SIMD floating point registers. Not allowed with `nest`.
+
+    - On RISC-V see {ref}`riscv-preserve-calling-conventions`.
 
     The idea behind this convention is to support calls to runtime functions
     that don't need to call out to any other functions.
@@ -534,6 +535,61 @@ added in the future:
 More calling conventions can be added/defined on an as-needed basis, to
 support Pascal conventions or any other well-known target-independent
 convention.
+
+<!-- Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> -->
+
+(riscv-preserve-calling-conventions)=
+
+#### RISC-V preserve calling conventions
+
+On RISC-V, `preserve_mostcc` and `preserve_allcc` use the selected C ABI's
+argument and result assignments, stack layout and alignment, and variadic
+argument rules. They differ from that ABI in register preservation:
+
+| Registers | `preserve_mostcc` | `preserve_allcc` |
+| --- | --- | --- |
+| `s0`-`s11` (`x8`-`x9`, `x18`-`x27`) | Preserved | Preserved |
+| `a0`-`a7` (`x10`-`x17`) | Preserved except actual result registers | Same |
+| `t4`-`t6` (`x29`-`x31`) | Preserved | Preserved |
+| `t0`-`t3` (`x5`-`x7`, `x28`) | Caller-clobbered | Caller-clobbered |
+| `f0`-`f31` | Caller-clobbered, including under a hard-float ABI | Preserved except actual result registers |
+| `v0`-`v31` | Caller-clobbered | Caller-clobbered |
+
+The standard obligations for `sp`, `gp`, and `tp` remain unchanged. The callee
+retains its entry return address as needed to return; the call instruction
+itself overwrites the caller's previous `ra`. On RV32E and RV64E, the rules
+apply only to the available registers, preserving `s0`-`s1` and `a0`-`a5`
+with the same result-register exceptions.
+
+Preservation refers to contents at callee entry, after argument preparation.
+Each physical register assigned to a direct result is excluded in its entirety,
+including all aliases and otherwise unspecified upper bits. Unused potential
+result registers remain preserved: a `void` function preserves both `a0` and
+`a1`, and a function returning one XLEN-sized integer preserves `a1`.
+An indirect-result pointer is an argument, not itself a register result.
+
+`preserve_allcc` preserves the complete floating-point register contents:
+32 bits with F, or 64 bits with D, including NaN payloads and NaN-boxing bits.
+This is determined by the agreed target ISA, not ABI_FLEN, and also applies
+when arguments use a soft-float ABI. Callers and callees must agree on the
+preserved FP width; per-function target features must not weaken a callee's
+obligations. Without F or D, there is no additional FP preservation requirement.
+Zfinx-family extensions use the integer-register rules.
+
+Neither convention adds preservation of FP control/status state, vector CSRs,
+privileged or vendor-specific state, or LR/SC reservations. Ordinary ABI
+obligations still apply, including the vector `vstart` rules. Vector arguments
+and results follow the C ABI, not `riscv_vector_cc`.
+
+These conventions are not restricted to leaf functions. A callee must protect
+its preserved registers when calling a function that may clobber them. No fixed
+save-area layout is required. Tail calls require compatible argument/result
+assignments and preservation of every register owed to the caller, accounting
+for result-register exceptions. The current implementation conservatively
+requires identical return types for tail calls from either preserve convention.
+
+Declarations, definitions, and indirect-call types must agree on the calling
+convention. A function-pointer cast does not provide an ABI adapter.
 
 (visibilitystyles)=
 

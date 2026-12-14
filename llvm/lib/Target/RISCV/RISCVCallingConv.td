@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 //
@@ -100,6 +101,15 @@ def CSR_XLEN_F64_V_Interrupt_RVE: CalleeSavedRegs<(sub CSR_XLEN_F64_V_Interrupt,
 def CSR_RT_MostRegs : CalleeSavedRegs<(sub CSR_Interrupt, X5, X6, X7, X28)>;
 def CSR_RT_MostRegs_RVE : CalleeSavedRegs<(sub CSR_RT_MostRegs,
                                                (sequence "X%u", 16, 31))>;
+
+def CSR_RT_AllRegs_F32 : CalleeSavedRegs<(add CSR_RT_MostRegs,
+                                            (sequence "F%u_F", 0, 31))>;
+def CSR_RT_AllRegs_F64 : CalleeSavedRegs<(add CSR_RT_MostRegs,
+                                            (sequence "F%u_D", 0, 31))>;
+def CSR_RT_AllRegs_F32_RVE : CalleeSavedRegs<(sub CSR_RT_AllRegs_F32,
+                                                (sequence "X%u", 16, 31))>;
+def CSR_RT_AllRegs_F64_RVE : CalleeSavedRegs<(sub CSR_RT_AllRegs_F64,
+                                                (sequence "X%u", 16, 31))>;
 
 // preserve_none: the callee only preserves the return address, the frame
 // pointer and the base pointer (plus the registers no convention may clobber:

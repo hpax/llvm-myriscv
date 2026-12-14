@@ -29440,6 +29440,7 @@ SDValue RISCVTargetLowering::LowerFormalArguments(
   case CallingConv::C:
   case CallingConv::Fast:
   case CallingConv::PreserveMost:
+  case CallingConv::PreserveAll:
   case CallingConv::PreserveNone:
   case CallingConv::GRAAL:
   case CallingConv::RISCV_VectorCall:
@@ -29756,10 +29757,10 @@ bool RISCVTargetLowering::isEligibleForTailCallOptimization(
       return false;
   }
 
-  // A preserve_mostcc callee does not preserve its return registers, so
-  // only tail call it from a preserve_mostcc function with the same return
-  // type. Otherwise the callee may clobber a register the caller preserves.
-  if (CallerCC == CallingConv::PreserveMost && CalleeCC == CallerCC &&
+  // Preserve conventions exclude actual return registers from preservation.
+  // Require matching return types even when the conventions differ.
+  if ((CallerCC == CallingConv::PreserveMost ||
+       CallerCC == CallingConv::PreserveAll) &&
       CLI.RetTy != Caller.getReturnType())
     return false;
 
@@ -30180,19 +30181,22 @@ SDValue RISCVTargetLowering::LowerCall(CallLoweringInfo &CLI,
   const TargetRegisterInfo *TRI = Subtarget.getRegisterInfo();
   const uint32_t *Mask = TRI->getCallPreservedMask(MF, CallConv);
   assert(Mask && "Missing call preserved mask for calling convention");
-  // A preserve_mostcc callee does not preserve its return registers.
-  if (CallConv == CallingConv::PreserveMost) {
+  // Preserve conventions do not preserve their return registers.
+  if (CallConv == CallingConv::PreserveMost ||
+      CallConv == CallingConv::PreserveAll) {
     // Assign locations to each value returned by this call.
     SmallVector<CCValAssign, 16> RVLocs;
     CCState RetCCInfo(CallConv, IsVarArg, MF, RVLocs, *DAG.getContext());
     RetCCInfo.AnalyzeFormalArguments(Ins, RetCC_RISCV);
 
     if (!RVLocs.empty())
-      Mask = getPreserveMostCallPreservedMask(MF, RVLocs);
+      Mask = getRISCVPreserveCallPreservedMask(MF, CallConv, RVLocs);
 
     // LowerReturn is not called when returning through a tail call, so
     // exclude the return registers from the callee saved registers here.
-    if (IsTailCall && MF.getFunction().getCallingConv() == CallConv)
+    if (IsTailCall &&
+        (MF.getFunction().getCallingConv() == CallingConv::PreserveMost ||
+         MF.getFunction().getCallingConv() == CallingConv::PreserveAll))
       for (CCValAssign &VA : RVLocs)
         MF.getRegInfo().disableCalleeSavedRegister(VA.getLocReg());
   }
@@ -30347,9 +30351,10 @@ RISCVTargetLowering::LowerReturn(SDValue Chain, CallingConv::ID CallConv,
     CCValAssign &VA = RVLocs[i];
     assert(VA.isRegLoc() && "Can only return in registers!");
 
-    // A preserve_mostcc function does not preserve its return registers, as
-    // restoring them in the epilogue would clobber the return value.
-    if (CallConv == CallingConv::PreserveMost)
+    // Preserve conventions do not preserve their return registers, as restoring
+    // them in the epilogue would clobber the return value.
+    if (CallConv == CallingConv::PreserveMost ||
+        CallConv == CallingConv::PreserveAll)
       MF.getRegInfo().disableCalleeSavedRegister(VA.getLocReg());
 
     if (VA.getLocVT() == MVT::i32 && VA.getValVT() == MVT::f64) {
@@ -30368,7 +30373,8 @@ RISCVTargetLowering::LowerReturn(SDValue Chain, CallingConv::ID CallConv,
       Register RegLo = VA.getLocReg();
       Register RegHi = RVLocs[++i].getLocReg();
 
-      if (CallConv == CallingConv::PreserveMost)
+      if (CallConv == CallingConv::PreserveMost ||
+          CallConv == CallingConv::PreserveAll)
         MF.getRegInfo().disableCalleeSavedRegister(RegHi);
 
       if (Subtarget.isRegisterReservedByUser(RegLo) ||
@@ -30396,7 +30402,8 @@ RISCVTargetLowering::LowerReturn(SDValue Chain, CallingConv::ID CallConv,
       Register RegLo = VA.getLocReg();
       Register RegHi = RVLocs[++i].getLocReg();
 
-      if (CallConv == CallingConv::PreserveMost)
+      if (CallConv == CallingConv::PreserveMost ||
+          CallConv == CallingConv::PreserveAll)
         MF.getRegInfo().disableCalleeSavedRegister(RegHi);
 
       if (Subtarget.isRegisterReservedByUser(RegLo) ||
