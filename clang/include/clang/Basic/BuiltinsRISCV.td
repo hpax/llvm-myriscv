@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 //
@@ -19,7 +20,13 @@ class RISCVBuiltin<string prototype, string features = ""> : TargetBuiltin {
 }
 
 let Attributes = [NoThrow, NoReturn] in {
-def trapn : RISCVBuiltin<"void(_Constant unsigned int)", "xpaimy">;
+def pa_trapn : RISCVBuiltin<"void(_Constant unsigned int)", "xpaimy"> {
+  let Spellings = ["__builtin_riscv_pa_trapn", "__riscv_pa_trapn"];
+}
+def pa_trapn_context
+    : RISCVBuiltin<"void(_Constant unsigned int, void const *)", "xpaimy"> {
+  let Spellings = ["__builtin_riscv_pa_trapn_context", "__riscv_pa_trapn_context"];
+}
 }
 
 let Attributes = [NoThrow, Const] in {

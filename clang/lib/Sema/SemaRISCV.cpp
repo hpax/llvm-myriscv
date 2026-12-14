@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 //
@@ -977,6 +978,18 @@ bool SemaRISCV::CheckBuiltinFunctionCall(const TargetInfo &TI,
   case RISCVVector::BI__builtin_rvv_sf_vc_v_fv_se:
     // bit_26, vs2, fs1
     return SemaRef.BuiltinConstantArgRange(TheCall, 0, 0, 1);
+  case RISCV::BI__builtin_riscv_pa_trapn:
+  case RISCV::BI__riscv_pa_trapn:
+    return SemaRef.BuiltinConstantArgRange(TheCall, 0, 0, 31);
+  case RISCV::BI__builtin_riscv_pa_trapn_context:
+  case RISCV::BI__riscv_pa_trapn_context:
+    if (SemaRef.BuiltinConstantArgRange(TheCall, 0, 0, 31))
+      return true;
+    if (!TheCall->getArg(1)->isConstantInitializer(getASTContext(), false)) {
+      return Diag(TheCall->getArg(1)->getExprLoc(),
+                  diag::err_riscv_trap_context_not_constant);
+    }
+    return false;
   // Check if byteselect is in [0, 3]
   case RISCV::BI__builtin_riscv_aes32dsi:
   case RISCV::BI__builtin_riscv_aes32dsmi:

@@ -1,3 +1,5 @@
+<!-- Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> -->
+
 # Clang Language Extensions
 
 
@@ -4262,6 +4264,76 @@ void __builtin_trap();
 `__builtin_trap` is lowered to the [`llvm.trap`](https://llvm.org/docs/LangRef.html#llvm-trap-intrinsic) builtin.
 
 Query for this feature with `__has_builtin(__builtin_trap)`.
+
+### MyRISCV numbered traps and context tables
+
+The RISC-V `Xpaimy` extension provides these non-returning builtins:
+
+```c
+void __riscv_pa_trapn(unsigned int number);
+void __riscv_pa_trapn_context(unsigned int number, const void *context);
+```
+
+The equivalent spellings are `__builtin_riscv_pa_trapn` and
+`__builtin_riscv_pa_trapn_context`. The former replaces the old
+`__builtin_riscv_trapn` spelling. `number` must be an integer constant in
+the range 0 through 31. `context` must be a compile-time pointer constant,
+such as the address of a static object or string literal, optionally with
+a constant offset. A run-time pointer argument is rejected. Neither
+builtin returns; a handler must not resume execution after the trap.
+
+Both operations emit `pa.trapeq number, zero, zero`. Where possible, an
+assertion condition is folded into a conditional trap instead of a branch
+around an unconditional trap. The context variant does not materialize the
+context pointer in a register or pass it to the handler.
+
+For each surviving context trap, the compiler emits an eight-byte entry
+in the ELF section `.ctrap.<number><text-section-name>`. For example, a
+number 7 trap in `.text.check` uses `.ctrap.7.text.check`. These sections
+have type `SHT_PROGBITS`, flag `SHF_ALLOC`, and four-byte alignment, with
+no write flag. A trap in COMDAT code produces a table section in the
+same COMDAT group.
+
+Each entry consists of two signed 32-bit integers, in target byte order:
+
+| Byte offset | Value |
+| --- | --- |
+| 0 | Address of the actual trap instruction minus the address of this field |
+| 4 | Context address minus the address of this field |
+
+Thus a handler recovers each address by adding the sign-extended field
+value to that field's address. Both differences must fit in signed 32
+bits, including on RV64. The format requires no absolute pointer
+relocations in the final image. For position-independent images, context
+symbols must resolve locally (for example, static or hidden objects);
+dynamically preemptible context addresses are not supported.
+
+The table contains only emitted traps; dead-code elimination can also
+remove their otherwise unused context objects. The number of entries and
+their order are not stable across optimization. A linker script should
+collect `.ctrap.*` in allocated read-only storage. When using section
+garbage collection, use `KEEP(*(.ctrap.*))` if the tables must survive;
+retaining a table also retains the code and context objects it references.
+The table sections do not use `SHF_LINK_ORDER`, so they do not automatically
+follow garbage collection of their associated text sections.
+
+For example:
+
+```c
+static const char failure[] = "count must be nonzero";
+
+void check_count(unsigned count) {
+  if (!count)
+    __riscv_pa_trapn_context(7, failure);
+}
+```
+
+Internally, `llvm.riscv.pa.trapn.context` takes a trap number and a constant
+context pointer. The pointer operand keeps the referenced object live through
+IR optimization. Instruction selection then carries its symbolic address to
+the table emitter without run-time address computation. The intrinsic models
+a memory read by the trap handler, so optimization preserves context contents
+and preceding stores.
 
 ### `__builtin_arm_trap`
 

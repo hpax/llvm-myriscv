@@ -11740,6 +11740,8 @@ def err_builtin_requires_language : Error<"'%0' is only available in %1">;
 def err_builtin_requires_char_bit_8 : Error<
   "'%0' is only available on targets where 'CHAR_BIT == 8'">;
 
+def err_riscv_trap_context_not_constant : Error<
+  "trap context argument must be a constant pointer">;
 def err_constant_integer_arg_type : Error<
   "argument to %0 must be a constant integer">;
 def err_constant_integer_last_arg_type

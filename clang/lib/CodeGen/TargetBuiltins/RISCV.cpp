@@ -13,6 +13,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "CodeGenFunction.h"
+#include "ConstantEmitter.h"
 #include "clang/Basic/TargetBuiltins.h"
 #include "llvm/IR/IntrinsicsRISCV.h"
 #include "llvm/TargetParser/RISCVISAInfo.h"
@@ -1114,6 +1115,13 @@ Value *CodeGenFunction::EmitRISCVBuiltinExpr(unsigned BuiltinID,
     ICEArguments |= (1 << 2);
 
   for (unsigned i = 0, e = E->getNumArgs(); i != e; i++) {
+    if ((BuiltinID == RISCV::BI__builtin_riscv_pa_trapn_context ||
+         BuiltinID == RISCV::BI__riscv_pa_trapn_context) &&
+        i == 1) {
+      Ops.push_back(ConstantEmitter(*this).emitAbstract(
+          E->getArg(i), E->getArg(i)->getType()));
+      continue;
+    }
     // Handle aggregate argument, namely RVV tuple types in segment load/store
     if (hasAggregateEvaluationKind(E->getArg(i)->getType())) {
       LValue L = EmitAggExprToLValue(E->getArg(i));
@@ -2631,8 +2639,12 @@ Value *CodeGenFunction::EmitRISCVBuiltinExpr(unsigned BuiltinID,
                            : Intrinsic::riscv_myriscv_cpopz;
     return Builder.CreateIntrinsic(ID, Ops[0]->getType(), Ops);
   }
-  case RISCV::BI__builtin_riscv_trapn:
+  case RISCV::BI__builtin_riscv_pa_trapn:
+  case RISCV::BI__riscv_pa_trapn:
     return Builder.CreateIntrinsic(Intrinsic::riscv_myriscv_trap, {}, Ops);
+  case RISCV::BI__builtin_riscv_pa_trapn_context:
+  case RISCV::BI__riscv_pa_trapn_context:
+    return Builder.CreateIntrinsic(Intrinsic::riscv_pa_trapn_context, {}, Ops);
 
   // Zihintntl
   case RISCV::BI__builtin_riscv_ntl_load: {
