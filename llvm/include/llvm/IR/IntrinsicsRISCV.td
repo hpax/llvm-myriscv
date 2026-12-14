@@ -99,6 +99,10 @@ let TargetPrefix = "riscv" in {
   def int_riscv_myriscv_trap
       : Intrinsic<[], [llvm_i32_ty],
                   [IntrNoMem, IntrHasSideEffects, ImmArg<ArgIndex<0>>]>;
+  def int_riscv_pa_trapn_context
+      : Intrinsic<[], [llvm_i32_ty, llvm_ptr_ty],
+                  [IntrReadMem, IntrHasSideEffects, IntrNoReturn,
+                   ImmArg<ArgIndex<0>>]>;
 } // TargetPrefix = "riscv"
 
 //===----------------------------------------------------------------------===//

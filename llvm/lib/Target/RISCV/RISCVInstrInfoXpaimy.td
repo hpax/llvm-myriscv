@@ -293,6 +293,10 @@ def TRAPGEUI : MyRISCVTrapI<0b111, "pa.trapgeui">;
 def : Pat<(int_riscv_myriscv_trap (i32 uimm5:$trapcode)),
           (TRAPEQ uimm5:$trapcode, (XLenVT X0), (XLenVT X0))>;
 
+let hasSideEffects = 1, mayLoad = 0, mayStore = 0, Size = 4 in
+def PseudoCTRAP : Pseudo<(outs), (ins uimm5:$trapcode, GPR:$rs1, GPR:$rs2,
+                                    i32imm:$opcode, unknown:$context), []>;
+
 def SHADDPC : MyRISCVShAddPc<0b0010000, "pa.shaddpc">;
 def SHSUBPC : MyRISCVShAddPc<0b0110000, "pa.shsubpc">;
 def LAI : MyRISCVLoadAddressImmediate<simm21_lai>, Sched<[WriteIALU]>;

@@ -2154,6 +2154,19 @@ bool RISCVTargetLowering::shouldExpandGetVectorLength(EVT TripCountVT,
   return VF > MaxVF || !isPowerOf2_32(VF);
 }
 
+void RISCVTargetLowering::CollectTargetIntrinsicOperands(
+    const CallInst &I, SmallVectorImpl<SDValue> &Ops, SelectionDAG &DAG) const {
+  if (I.getIntrinsicID() != Intrinsic::riscv_pa_trapn_context)
+    return;
+  auto *Context = dyn_cast<Constant>(I.getArgOperand(1));
+  if (!Context)
+    report_fatal_error("trap context must be a constant pointer");
+  // Keep a normal pointer use throughout IR optimization, then carry its
+  // symbolic value through instruction selection without an address load.
+  Ops[3] = DAG.getMDNode(
+      MDNode::get(I.getContext(), ConstantAsMetadata::get(Context)));
+}
+
 void RISCVTargetLowering::getTgtMemIntrinsic(
     SmallVectorImpl<IntrinsicInfo> &Infos, const CallBase &I,
     MachineFunction &MF, unsigned Intrinsic) const {
@@ -14591,6 +14604,16 @@ SDValue RISCVTargetLowering::LowerINTRINSIC_VOID(SDValue Op,
                      Op.getOperand(0)};
     return SDValue(
         DAG.getMachineNode(RISCV::TRAPEQ, SDLoc(Op), MVT::Other, Ops), 0);
+  }
+  case Intrinsic::riscv_pa_trapn_context: {
+    SDValue Ops[] = {Op.getOperand(2),
+                     DAG.getRegister(RISCV::X0, Subtarget.getXLenVT()),
+                     DAG.getRegister(RISCV::X0, Subtarget.getXLenVT()),
+                     DAG.getTargetConstant(RISCV::TRAPEQ, SDLoc(Op), MVT::i32),
+                     Op.getOperand(3),
+                     Op.getOperand(0)};
+    return SDValue(
+        DAG.getMachineNode(RISCV::PseudoCTRAP, SDLoc(Op), MVT::Other, Ops), 0);
   }
   case Intrinsic::riscv_seg2_store_mask:
   case Intrinsic::riscv_seg3_store_mask:

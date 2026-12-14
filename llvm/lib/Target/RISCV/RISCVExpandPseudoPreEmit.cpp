@@ -182,41 +182,75 @@ bool RISCVExpandPseudoPreEmitImpl::expandMI(
   return false;
 }
 
-bool RISCVExpandPseudoPreEmitImpl::foldBranchToTrap(
-    MachineFunction &MF) const {
+bool RISCVExpandPseudoPreEmitImpl::foldBranchToTrap(MachineFunction &MF) const {
   if (!STI->hasVendorXpaimy())
     return false;
 
   bool Changed = false;
   for (auto MBBI = MF.begin(); MBBI != MF.end();) {
+    MachineBasicBlock &MBB = *MBBI;
+    auto BranchI = MBB.getLastNonDebugInstr();
+    if (BranchI == MBB.end() || BranchI->getNumOperands() != 3 ||
+        !BranchI->getOperand(2).isMBB()) {
+      ++MBBI;
+      continue;
+    }
+
     auto TrapMBBI = std::next(MBBI);
     if (TrapMBBI == MF.end()) {
       ++MBBI;
       continue;
     }
 
-    auto MergeMBBI = std::next(TrapMBBI);
-    if (MergeMBBI == MF.end()) {
+    MachineBasicBlock *BranchTarget = BranchI->getOperand(2).getMBB();
+    auto TargetI = BranchTarget->getFirstNonDebugInstr();
+    bool BranchToTrap = TargetI != BranchTarget->end() &&
+                        (TargetI->getOpcode() == RISCV::TRAPEQ ||
+                         TargetI->getOpcode() == RISCV::PseudoCTRAP);
+    auto MergeMBBI = BranchToTrap ? TrapMBBI : std::next(TrapMBBI);
+    if (BranchToTrap)
+      TrapMBBI = BranchI->getOperand(2).getMBB()->getIterator();
+    if (MergeMBBI == MF.end() || MergeMBBI == TrapMBBI) {
       ++MBBI;
       continue;
     }
-
-    MachineBasicBlock &MBB = *MBBI;
     MachineBasicBlock &TrapMBB = *TrapMBBI;
     MachineBasicBlock &MergeMBB = *MergeMBBI;
     auto TrapI = TrapMBB.getFirstNonDebugInstr();
-    if (TrapI == TrapMBB.end() || TrapI->getOpcode() != RISCV::TRAPEQ ||
+    if (TrapI == TrapMBB.end() ||
+        (TrapI->getOpcode() != RISCV::TRAPEQ &&
+         (TrapI->getOpcode() != RISCV::PseudoCTRAP ||
+          TrapI->getOperand(3).getImm() != RISCV::TRAPEQ)) ||
+        TrapI->getOperand(1).getReg() != RISCV::X0 ||
+        TrapI->getOperand(2).getReg() != RISCV::X0 ||
         TrapMBB.getLastNonDebugInstr() != TrapI || TrapMBB.pred_size() != 1 ||
-        !TrapMBB.isPredecessor(&MBB) || TrapMBB.succ_size() != 1 ||
-        !TrapMBB.isSuccessor(&MergeMBB)) {
+        !TrapMBB.isPredecessor(&MBB) ||
+        (TrapMBB.succ_size() != 0 &&
+         (TrapMBB.succ_size() != 1 || !TrapMBB.isSuccessor(&MergeMBB)))) {
       ++MBBI;
       continue;
     }
 
-    auto BranchI = MBB.getLastNonDebugInstr();
-    if (BranchI == MBB.end() || BranchI->getNumOperands() != 3 ||
-        !BranchI->getOperand(2).isMBB() ||
-        BranchI->getOperand(2).getMBB() != &MergeMBB) {
+    if (BranchI->getOperand(2).getMBB() !=
+            (BranchToTrap ? &TrapMBB : &MergeMBB) ||
+        !MBB.isSuccessor(&MergeMBB)) {
+      ++MBBI;
+      continue;
+    }
+
+    bool SamePhiValues =
+        llvm::all_of(MergeMBB.phis(), [&](const MachineInstr &Phi) {
+          const MachineOperand *TrapValue = nullptr, *DirectValue = nullptr;
+          for (unsigned I = 2; I < Phi.getNumOperands(); I += 2) {
+            if (Phi.getOperand(I).getMBB() == &TrapMBB)
+              TrapValue = &Phi.getOperand(I - 1);
+            if (Phi.getOperand(I).getMBB() == &MBB)
+              DirectValue = &Phi.getOperand(I - 1);
+          }
+          return !TrapValue ||
+                 (DirectValue && TrapValue->isIdenticalTo(*DirectValue));
+        });
+    if (!SamePhiValues) {
       ++MBBI;
       continue;
     }
@@ -226,42 +260,46 @@ bool RISCVExpandPseudoPreEmitImpl::foldBranchToTrap(
     case RISCV::BEQ:
     case RISCV::BEQ_PT:
     case RISCV::BEQ_PN:
-      TrapOpcode = RISCV::TRAPNE;
+      TrapOpcode = BranchToTrap ? RISCV::TRAPEQ : RISCV::TRAPNE;
       break;
     case RISCV::BNE:
     case RISCV::BNE_PT:
     case RISCV::BNE_PN:
-      TrapOpcode = RISCV::TRAPEQ;
+      TrapOpcode = BranchToTrap ? RISCV::TRAPNE : RISCV::TRAPEQ;
       break;
     case RISCV::BLT:
     case RISCV::BLT_PT:
     case RISCV::BLT_PN:
-      TrapOpcode = RISCV::TRAPGE;
+      TrapOpcode = BranchToTrap ? RISCV::TRAPLT : RISCV::TRAPGE;
       break;
     case RISCV::BGE:
     case RISCV::BGE_PT:
     case RISCV::BGE_PN:
-      TrapOpcode = RISCV::TRAPLT;
+      TrapOpcode = BranchToTrap ? RISCV::TRAPGE : RISCV::TRAPLT;
       break;
     case RISCV::BLTU:
     case RISCV::BLTU_PT:
     case RISCV::BLTU_PN:
-      TrapOpcode = RISCV::TRAPGEU;
+      TrapOpcode = BranchToTrap ? RISCV::TRAPLTU : RISCV::TRAPGEU;
       break;
     case RISCV::BGEU:
     case RISCV::BGEU_PT:
     case RISCV::BGEU_PN:
-      TrapOpcode = RISCV::TRAPLTU;
+      TrapOpcode = BranchToTrap ? RISCV::TRAPGEU : RISCV::TRAPLTU;
       break;
     default:
       ++MBBI;
       continue;
     }
 
-    BuildMI(MBB, BranchI, TrapI->getDebugLoc(), TII->get(TrapOpcode))
-        .addImm(TrapI->getOperand(0).getImm())
-        .addReg(BranchI->getOperand(0).getReg())
-        .addReg(BranchI->getOperand(1).getReg());
+    bool HasContext = TrapI->getOpcode() == RISCV::PseudoCTRAP;
+    auto Trap = BuildMI(MBB, BranchI, TrapI->getDebugLoc(),
+                        TII->get(HasContext ? RISCV::PseudoCTRAP : TrapOpcode))
+                    .addImm(TrapI->getOperand(0).getImm())
+                    .addReg(BranchI->getOperand(0).getReg())
+                    .addReg(BranchI->getOperand(1).getReg());
+    if (HasContext)
+      Trap.addImm(TrapOpcode).add(TrapI->getOperand(4));
     BranchI->eraseFromParent();
 
     for (MachineInstr &Phi : MergeMBB.phis()) {
@@ -276,7 +314,8 @@ bool RISCVExpandPseudoPreEmitImpl::foldBranchToTrap(
     }
 
     MBB.removeSuccessor(&TrapMBB, /*NormalizeSuccProbs=*/true);
-    TrapMBB.removeSuccessor(&MergeMBB);
+    if (TrapMBB.isSuccessor(&MergeMBB))
+      TrapMBB.removeSuccessor(&MergeMBB);
     TrapMBB.clear();
     TrapMBB.eraseFromParent();
     Changed = true;

@@ -3,6 +3,7 @@
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //===----------------------------------------------------------------------===//
 //
@@ -111,6 +112,7 @@ public:
   std::map<HwasanMemaccessTuple, MCSymbol *> HwasanMemaccessSymbols;
   void LowerHWASAN_CHECK_MEMACCESS(const MachineInstr &MI);
   void LowerKCFI_CHECK(const MachineInstr &MI);
+  void emitContextTrap(const MachineInstr &MI);
   void EmitHwasanMemaccessSymbols(Module &M);
 
   // Wrapper needed for tblgenned pseudo lowering.
@@ -400,6 +402,9 @@ void RISCVAsmPrinter::emitInstruction(const MachineInstr *MI) {
   }
 
   switch (MI->getOpcode()) {
+  case RISCV::PseudoCTRAP:
+    emitContextTrap(*MI);
+    return;
   case RISCV::PseudoTAILX7: {
     // Lower to PseudoTAILReg with X7 as the register operand.
     MCOperand SymOp;
@@ -833,6 +838,49 @@ void RISCVAsmPrinter::LowerKCFI_CHECK(const MachineInstr &MI) {
   EmitToStreamer(*OutStreamer, MCInstBuilder(RISCV::EBREAK));
   emitKCFITrapEntry(*MI.getMF(), Trap);
   OutStreamer->emitLabel(Pass);
+}
+
+void RISCVAsmPrinter::emitContextTrap(const MachineInstr &MI) {
+  if (!TM.getTargetTriple().isOSBinFormatELF())
+    report_fatal_error("context traps require ELF");
+  auto *TextSection =
+      static_cast<MCSectionELF *>(OutStreamer->getCurrentSectionOnly());
+
+  MCSymbol *Trap = OutContext.createTempSymbol("ctrap");
+  OutStreamer->emitLabel(Trap);
+  MCInst Inst;
+  Inst.setOpcode(MI.getOperand(3).getImm());
+  for (unsigned I = 0; I != 3; ++I) {
+    MCOperand Operand;
+    lowerOperand(MI.getOperand(I), Operand);
+    Inst.addOperand(Operand);
+  }
+  EmitToStreamer(*OutStreamer, Inst);
+
+  const MDNode *Context = MI.getOperand(4).getMetadata();
+  const Constant *Target = mdconst::extract<Constant>(Context->getOperand(0));
+  unsigned Flags = ELF::SHF_ALLOC;
+  if (TextSection->getGroup())
+    Flags |= ELF::SHF_GROUP;
+  MCSection *Section = OutContext.getELFSection(
+      Twine(".ctrap.") + Twine(MI.getOperand(0).getImm()) +
+          TextSection->getName(),
+      ELF::SHT_PROGBITS, Flags, 0, TextSection->getGroup(),
+      TextSection->isComdat(), TextSection->getUniqueID(), nullptr);
+  OutStreamer->pushSection();
+  OutStreamer->switchSection(Section);
+  OutStreamer->emitValueToAlignment(Align(4));
+  MCSymbol *TrapField = OutContext.createTempSymbol();
+  OutStreamer->emitLabel(TrapField);
+  OutStreamer->emitAbsoluteSymbolDiff(Trap, TrapField, 4);
+  MCSymbol *TargetField = OutContext.createTempSymbol();
+  OutStreamer->emitLabel(TargetField);
+  OutStreamer->emitValue(
+      MCBinaryExpr::createSub(lowerConstant(Target),
+                              MCSymbolRefExpr::create(TargetField, OutContext),
+                              OutContext),
+      4);
+  OutStreamer->popSection();
 }
 
 void RISCVAsmPrinter::EmitHwasanMemaccessSymbols(Module &M) {
