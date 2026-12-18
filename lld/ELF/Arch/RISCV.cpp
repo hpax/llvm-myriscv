@@ -1044,6 +1044,43 @@ static void relaxHi20Lo12(Ctx &ctx, const InputSection &sec, size_t i,
 
 static bool hasXpaimy(Ctx &ctx);
 
+// Relax an absolute LUI+ADDI address materialization to MyRISCV LAI.
+static bool relaxAbsHi20(Ctx &ctx, const InputSection &sec, size_t i,
+                         uint64_t loc, const Relocation &r) {
+  ArrayRef<Relocation> relocs = sec.relocs();
+  if (r.expr != R_ABS || r.sym->isPreemptible || r.sym->isGnuIFunc() ||
+      i + 3 >= relocs.size() || relocs[i + 2].type != R_RISCV_LO12_I ||
+      relocs[i + 2].offset != r.offset + 4 || !relaxable(relocs, i + 2) ||
+      relocs[i + 2].sym != r.sym || relocs[i + 2].addend != r.addend ||
+      r.offset + 8 > sec.content().size())
+    return false;
+
+  // An entry point at the ADDI may rely on an earlier LUI.
+  auto anchors = ArrayRef(sec.relaxAux->anchors);
+  auto anchor = llvm::lower_bound(
+      anchors, r.offset + 4,
+      [](const SymbolAnchor &a, uint64_t offset) { return a.offset < offset; });
+  if (anchor != anchors.end() && anchor->offset == r.offset + 4 && !anchor->end)
+    return false;
+
+  const uint64_t insnPair = read64le(sec.content().data() + r.offset);
+  const uint32_t lui = insnPair;
+  const uint32_t addi = insnPair >> 32;
+  const uint32_t rd = extractBits(lui, 11, 7);
+  if ((lui & 0x7f) != LUI || (addi & 0x707f) != ADDI ||
+      rd != extractBits(addi, 11, 7) || rd != extractBits(addi, 19, 15))
+    return false;
+
+  const int64_t displace = r.sym->getVA(ctx, r.addend) - loc;
+  if (!isInt<21>(displace))
+    return false;
+
+  sec.relaxAux->relocTypes[i] = R_RISCV_LAI;
+  sec.relaxAux->relocTypes[i + 2] = R_RISCV_RELAX;
+  sec.relaxAux->writes.push_back(NMSUB | rd << 7);
+  return true;
+}
+
 // Relax auipc+addi address materialization to MyRISCV lai.
 static bool relaxPcrelHi20(Ctx &ctx, const InputSection &sec, size_t i,
                            uint64_t loc, const Relocation &r,
@@ -1191,7 +1228,20 @@ static bool relax(Ctx &ctx, int pass, InputSection &sec,
         relaxTlsLe(ctx, sec, i, loc, r, remove);
       break;
     case R_RISCV_HI20:
+      if (relaxable(relocs, i)) {
+        relaxHi20Lo12(ctx, sec, i, r, remove);
+        bool wasAbsRelaxed = i + 2 < relocs.size() &&
+                             aux.relocDeltas[i + 2] != aux.relocDeltas[i + 1];
+        if (!remove && hasXpaimy(ctx) && (pass < 4 || wasAbsRelaxed))
+          relaxAbsHi20(ctx, sec, i, loc, r);
+      }
+      break;
     case R_RISCV_LO12_I:
+      if (aux.relocTypes[i] == R_RISCV_RELAX) {
+        remove = 4;
+        break;
+      }
+      [[fallthrough]];
     case R_RISCV_LO12_S:
       if (relaxable(relocs, i))
         relaxHi20Lo12(ctx, sec, i, r, remove);
@@ -1519,6 +1569,8 @@ void RISCV::finalizeRelax(int passes) const {
           rels[i].offset -= delta;
           RelType newType = aux.relocTypes[i];
           if (newType != R_RISCV_NONE) {
+            if (newType == R_RISCV_LAI && rels[i].type == R_RISCV_HI20)
+              rels[i].expr = R_PC;
             if (newType == R_RISCV_RELAX &&
                 rels[i].type == R_RISCV_PCREL_LO12_I)
               rels[i].expr = R_ABS;
